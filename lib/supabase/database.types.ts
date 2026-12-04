@@ -57,6 +57,7 @@ export type Database = {
       request_share_listing: { Args: { target_listing_id: string }; Returns: string };
       resolve_share_request: { Args: { target_request_id: string; resolution: string }; Returns: boolean };
       close_share_listing: { Args: { target_listing_id: string }; Returns: boolean };
+      delete_own_account: { Args: Record<string, never>; Returns: undefined };
       find_profile_by_handle: {
         Args: { lookup_handle: string };
         Returns: { id: string; handle: string | null; first_name: string | null; last_name: string | null }[];
