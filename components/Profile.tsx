@@ -8,12 +8,34 @@ export default function Profile({
   profile,
   onEditProfile,
   onSignOut,
+  onDeleteAccount,
 }: {
   profile: UserProfile;
   onEditProfile: () => void;
   onSignOut: () => Promise<void>;
+  onDeleteAccount: () => Promise<string | null>;
 }) {
   const [signOutOpen, setSignOutOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const closeDelete = () => {
+    if (deleting) return;
+    setDeleteOpen(false);
+    setDeleteError(null);
+  };
+
+  const confirmDelete = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    const error = await onDeleteAccount();
+    // On success this component unmounts as the app returns to the sign-in screen.
+    if (error) {
+      setDeleteError(error);
+      setDeleting(false);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-7 px-6 pt-5 pb-2">
@@ -77,6 +99,38 @@ export default function Profile({
       >
         Sign out
       </button>
+
+      <button
+        type="button"
+        onClick={() => setDeleteOpen(true)}
+        className={`-mt-6 text-[12px] text-stone-400 text-center py-2 ${pressOutline} rounded-lg`}
+      >
+        Delete account
+      </button>
+
+      {deleteOpen && (
+        <div className="fixed inset-0 z-[131] flex items-end justify-center bg-stone-900/40">
+          <button type="button" aria-label="Dismiss" className="absolute inset-0 z-0" onClick={closeDelete} />
+          <div className="relative z-10 w-full max-w-sm bg-white rounded-t-[28px] shadow-2xl px-6 pt-6 pb-8 flex flex-col gap-4">
+            <h2 className="font-display text-[22px] text-stone-900">Delete your account?</h2>
+            <p className="text-[13px] text-stone-600 leading-relaxed">
+              This permanently deletes your profile, pantry, friends, shared items and requests. It can&apos;t be undone.
+            </p>
+            {deleteError && <p className="text-[12px] text-red-600">{deleteError}</p>}
+            <div className="flex flex-col gap-2 mt-2">
+              <button type="button" onClick={closeDelete} disabled={deleting} className={`w-full py-3 rounded-full text-[14px] font-semibold border border-stone-300 bg-white text-stone-900 disabled:opacity-50 ${pressOutline}`}>Keep my account</button>
+              <button
+                type="button"
+                onClick={() => void confirmDelete()}
+                disabled={deleting}
+                className={`w-full py-3 rounded-full text-[14px] font-semibold bg-red-600 text-white disabled:opacity-60 ${pressDark}`}
+              >
+                {deleting ? "Deleting…" : "Delete account"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {signOutOpen && (
         <div className="fixed inset-0 z-[131] flex items-end justify-center bg-stone-900/40">

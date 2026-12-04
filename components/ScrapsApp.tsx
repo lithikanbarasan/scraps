@@ -495,6 +495,23 @@ export default function ScrapsApp() {
       setPantryError("We couldn’t sign you out. Please try again.");
       return;
     }
+    clearSignedInState();
+  };
+
+  // Returns an error message, or null once the account is gone and the user is signed out.
+  const handleDeleteAccount = async (): Promise<string | null> => {
+    const { error } = await supabase.rpc("delete_own_account");
+    if (error) {
+      console.error("Failed to delete account:", error);
+      return "We couldn’t delete your account. Please try again.";
+    }
+    // The user no longer exists on the server, so only clear the local session.
+    await supabase.auth.signOut({ scope: "local" });
+    clearSignedInState();
+    return null;
+  };
+
+  function clearSignedInState() {
     setIngredients([]);
     setProfile(null);
     setConnections([]);
@@ -503,7 +520,7 @@ export default function ScrapsApp() {
     setNotificationsOpen(false);
     setProfileEditOpen(false);
     setActiveTab("pantry");
-  };
+  }
 
   if (loadingAuth) {
     return (
@@ -699,6 +716,7 @@ export default function ScrapsApp() {
                 profile={userProfile}
                 onEditProfile={() => setProfileEditOpen(true)}
                 onSignOut={handleSignOut}
+                onDeleteAccount={handleDeleteAccount}
               />
             )}
           </div>
