@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 
 import { usePantry } from '@/lib/pantry';
+import { supabase } from '@/lib/supabase';
 import { fetchDetectedIngredients, type DetectedIngredient } from '@/shared/fetchDetectedIngredients';
 import { estimateExpiryDate, getDaysLeft, getIngredientEmoji, getUrgency } from '@/shared/ingredientUtils';
 import type { Ingredient } from '@/shared/types';
@@ -24,6 +25,9 @@ import { DateField, OutlineButton, PrimaryButton, T, urgencyDot, urgencyText } f
 // Same compression as the web scanner: longest side 1024px, 70% JPEG.
 const MAX_DIMENSION = 1024;
 const JPEG_QUALITY = 0.7;
+
+// Same wording as the server's 401 response.
+const SIGN_IN_TO_SCAN = 'Sign in to scan groceries. You can still add items manually.';
 
 type ReviewItem = {
   id: string;
@@ -87,14 +91,23 @@ export default function ScanPanel() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [addedNames, setAddedNames] = useState<string[]>([]);
 
-  const scanAsset = async (asset: ImagePicker.ImagePickerAsset) => {
+  // Scanning needs an account (it uses the server's Gemini quota). Checked before the camera opens,
+  // so a guest's photo is never uploaded.
+  const getAccessToken = async (): Promise<string | null> => {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token ?? null;
+    if (!token) setScanError(SIGN_IN_TO_SCAN);
+    return token;
+  };
+
+  const scanAsset = async (asset: ImagePicker.ImagePickerAsset, accessToken: string) => {
     setPreviewUri(asset.uri);
     setScanError(null);
     setAddedNames([]);
     setScanning(true);
     try {
       const base64 = await compressToBase64(asset);
-      const detected = await fetchDetectedIngredients(base64);
+      const detected = await fetchDetectedIngredients(base64, accessToken);
       if (detected.length === 0) {
         setScanError('No ingredients were detected. Try a clearer, well-lit grocery photo.');
         return;
@@ -114,6 +127,8 @@ export default function ScanPanel() {
   };
 
   const takePhoto = async () => {
+    const accessToken = await getAccessToken();
+    if (!accessToken) return;
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
       Alert.alert('Camera access is off', 'Allow camera access in Settings to scan groceries.', [
@@ -123,12 +138,14 @@ export default function ScanPanel() {
       return;
     }
     const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1 });
-    if (!result.canceled && result.assets[0]) await scanAsset(result.assets[0]);
+    if (!result.canceled && result.assets[0]) await scanAsset(result.assets[0], accessToken);
   };
 
   const uploadPhoto = async () => {
+    const accessToken = await getAccessToken();
+    if (!accessToken) return;
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
-    if (!result.canceled && result.assets[0]) await scanAsset(result.assets[0]);
+    if (!result.canceled && result.assets[0]) await scanAsset(result.assets[0], accessToken);
   };
 
   const updateItem = (id: string, changes: Partial<ReviewItem>) =>

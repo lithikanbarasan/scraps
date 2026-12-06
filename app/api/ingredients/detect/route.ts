@@ -1,5 +1,6 @@
 import { GoogleGenAI, Type, Schema } from "@google/genai";
 import { NextResponse } from "next/server";
+import { getRequestUser } from "@/lib/supabase/requestUser";
 
 // Schema including estimated unit price
 const responseSchema: Schema = {
@@ -25,14 +26,33 @@ const responseSchema: Schema = {
   },
 };
 
+// gemini-2.5-flash was retired on 2026-12-01; Google now routes it to gemini-3.5-flash-lite.
+// Override with GEMINI_MODEL in the environment (e.g. gemini-3.8-flash) without a code change.
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+
+// Both apps shrink photos to ~0.2–0.4 MB of base64; anything far larger is not a normal scan.
+const MAX_BASE64_CHARS = 4_000_000;
+
 export async function POST(req: Request) {
   try {
+    // Scans cost Gemini quota, so only signed-in users may run them.
+    const user = await getRequestUser(req);
+    if (!user) {
+      return NextResponse.json(
+        { error: "Sign in to scan groceries. You can still add items manually." },
+        { status: 401 }
+      );
+    }
+
+    const declaredLength = Number(req.headers.get("content-length") ?? 0);
+    if (declaredLength > MAX_BASE64_CHARS + 1_000) {
+      return NextResponse.json({ error: "That photo is too large. Please try a smaller one." }, { status: 413 });
+    }
+
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
-      return NextResponse.json(
-        { error: "GEMINI_API_KEY environment variable is not configured" },
-        { status: 500 }
-      );
+      console.error("GEMINI_API_KEY environment variable is not configured");
+      return NextResponse.json({ error: "Scanning is unavailable right now." }, { status: 500 });
     }
 
     const body = await req.json();
@@ -44,12 +64,15 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
+    if (imageBase64.length > MAX_BASE64_CHARS) {
+      return NextResponse.json({ error: "That photo is too large. Please try a smaller one." }, { status: 413 });
+    }
 
     const cleanBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, "");
     const ai = new GoogleGenAI({ apiKey });
 
     const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: GEMINI_MODEL,
       contents: [
         {
           inlineData: {
@@ -91,12 +114,13 @@ export async function POST(req: Request) {
     return NextResponse.json({
       ingredients,
       labels: ingredients.map((i) => i.name),
-      detector: "gemini-2.5-flash",
+      detector: GEMINI_MODEL,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
+    // Log the details for debugging, but don't send internal error text to users.
     console.error("Gemini vision detection failed:", err);
     return NextResponse.json(
-      { error: err.message || "Failed to analyze image with Gemini" },
+      { error: "Scan failed. Please try again in a moment." },
       { status: 500 }
     );
   }
