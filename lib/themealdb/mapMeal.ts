@@ -222,14 +222,29 @@ export function mealToRecipe(meal: MealDbRaw, pantry: PantryLite[]): Recipe {
 }
 
 /** Ingredient names to try with filter.php?i= */
+/** "Carrot" → "Carrots", "Carrots" → "Carrot" (TheMealDB mostly lists produce in the plural). */
+function otherNumberForm(word: string): string | null {
+  if (word.length < 3) return null;
+  return /s$/i.test(word) ? word.slice(0, -1) : `${word}s`;
+}
+
+/**
+ * TheMealDB searches to try for a pantry item, most specific first. Each name is followed by its
+ * plural/singular form, since e.g. "Mushroom" finds no meals but "Mushrooms" finds 20.
+ */
 export function ingredientFilterQueries(name: string): string[] {
   const t = name.trim();
   if (!t) return [];
   const parts = t.split(/\s+/).filter(Boolean);
+  const bases = [t];
+  if (parts.length > 1) bases.push(parts[parts.length - 1]);
+  if (parts.length > 2) bases.push(parts.slice(-2).join(" "));
   const q = new Set<string>();
-  q.add(t);
-  if (parts.length > 1) q.add(parts[parts.length - 1]);
-  if (parts.length > 2) q.add(parts.slice(-2).join(" "));
+  for (const base of bases) {
+    q.add(base);
+    const other = otherNumberForm(base);
+    if (other) q.add(other);
+  }
   return [...q];
 }
 

@@ -14,16 +14,19 @@ import {
 import type { Ingredient } from '@/shared/types';
 
 import ScanPanel from './ScanPanel';
-import { DateField, FieldLabel, GuestBanner, PrimaryButton, ScreenHeader, T, urgencyDot, urgencyText } from './ui';
+import {
+  DateField,
+  FieldLabel,
+  GuestBanner,
+  PrimaryButton,
+  ScreenHeader,
+  Segmented,
+  T,
+  urgencyDot,
+  urgencyText,
+} from './ui';
 
 const UNITS = ['count', 'oz', 'lbs', 'kg', 'g', 'pint', 'bag', 'gallon', 'cup', 'bunch'];
-
-const segmentShadow = {
-  shadowColor: '#1c1917',
-  shadowOpacity: 0.08,
-  shadowRadius: 6,
-  shadowOffset: { width: 0, height: 2 },
-} as const;
 
 const inputClass ='border-b border-stone-200 py-3 text-[15px] text-stone-900 font-sans';
 
@@ -95,25 +98,14 @@ export default function AddScreen() {
             </T>
           </View>
 
-          <View className="flex-row bg-stone-100 rounded-full" style={{ padding: 5 }}>
-            {(['manual', 'scan'] as const).map((id) => {
-              const active = tab === id;
-              return (
-                <Pressable
-                  key={id}
-                  onPress={() => setTab(id)}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: active }}
-                  className={`flex-1 rounded-full items-center justify-center ${active ? 'bg-white' : ''}`}
-                  style={[{ height: 44 }, active && segmentShadow]}
-                >
-                  <T weight="medium" className={`text-[14px] ${active ? 'text-stone-900' : 'text-stone-500'}`}>
-                    {id === 'manual' ? 'Manual' : 'Scan'}
-                  </T>
-                </Pressable>
-              );
-            })}
-          </View>
+          <Segmented
+            options={[
+              { id: 'manual', label: 'Manual' },
+              { id: 'scan', label: 'Scan' },
+            ]}
+            value={tab}
+            onChange={setTab}
+          />
 
           {tab === 'scan' ? (
             <ScanPanel />

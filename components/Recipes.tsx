@@ -373,17 +373,17 @@ export default function Recipes({
           )
       )
       .sort((a, b) => {
-        // 1. Recipes that use more expiring food come first
-        const urgent =
-          b.expiringIngredients.length - a.expiringIngredients.length;
-      
-        if (urgent !== 0) return urgent;
-      
-        // 2. Then prefer recipes that use more of your pantry
+        // 1. Recipes that use more of your pantry come first
         const coverage =
           pantryCoverageScore(b) - pantryCoverageScore(a);
-      
+
         if (coverage !== 0) return coverage;
+
+        // 2. Then prefer recipes that use more expiring food
+        const urgent =
+          b.expiringIngredients.length - a.expiringIngredients.length;
+
+        if (urgent !== 0) return urgent;
       
         // 3. Then prefer recipes missing fewer ingredients
         const missing =
