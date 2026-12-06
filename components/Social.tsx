@@ -35,7 +35,11 @@ export default function Social({
   onResolveRequest: (requestId: string, resolution: "accepted" | "declined" | "cancelled") => Promise<void>;
   onRefresh: () => void;
 }) {
-  const [tab, setTab] = useState<Tab>("feed");
+  // Until someone picks a tab, start on Friends if they have no accepted friends yet (set a handle,
+  // invite someone), otherwise on Available. Derived so it updates once connections load.
+  const [pickedTab, setTab] = useState<Tab | null>(null);
+  const hasFriends = connections.some(c => c.status === "accepted");
+  const tab: Tab = pickedTab ?? (hasFriends ? "feed" : "friends");
   const [handle, setHandle] = useState("");
   const [invite, setInvite] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -63,7 +67,7 @@ export default function Social({
         <p className="text-[13px] text-stone-600 mt-2">Give good food a new home with friends.</p>
       </header>
       <nav aria-label="Community Pantry" className="flex gap-2 overflow-x-auto -mx-6 px-6 pb-1">
-        {([ ["feed", "Available"], ["mine", "My posts"], ["requests", "Requests"], ["friends", "Friends"] ] as const).map(([id,label]) =>
+        {([ ["friends", "Friends"], ["feed", "Available"], ["mine", "My posts"], ["requests", "Requests"] ] as const).map(([id,label]) =>
           <button key={id} type="button" onClick={() => { setTab(id); onRefresh(); }}
             className={`shrink-0 px-4 py-2.5 rounded-full text-[12px] font-medium border ${tab === id ? `bg-stone-900 border-stone-900 text-white ${pressDark}` : `bg-white border-stone-300 text-stone-900 ${pressOutline}`}`}>{label}{id === "requests" && shareRequests.some(r => r.direction === "incoming" && r.status === "pending") ? " •" : ""}</button>)}
       </nav>
@@ -100,15 +104,15 @@ export default function Social({
       </section>}
 
       {tab === "requests" && <section className="space-y-3">
-        <p className="text-[12px] text-stone-600">Accepting a request claims the item and removes it from everyone’s available feed.</p>
+        <p className="text-[12px] text-stone-600">When you give an item to a friend, it’s removed from everyone’s available feed.</p>
         {shareRequests.length === 0 && !loading && <Empty>No requests yet.</Empty>}
         {shareRequests.map(r => <article key={r.id} className="border border-stone-200 rounded-2xl p-4">
           <p className="text-[12px] text-stone-600">{r.direction === "incoming" ? `${r.personName} requested your item` : `Requested from ${r.personName}`}</p>
           <p className="font-medium mt-2">{r.ingredientEmoji} {r.ingredientName} <span className="text-[12px] font-normal text-stone-600">· {r.quantity}</span></p>
           {r.status === "pending" ? <div className="flex gap-2 mt-4">
-            {r.direction === "incoming" ? <><button disabled={busy !== null} onClick={() => void run(r.id, () => onResolveRequest(r.id, "declined"))} className="flex-1 py-2 rounded-full border border-stone-300 text-[12px]">Decline</button><button disabled={busy !== null} onClick={() => void run(r.id, () => onResolveRequest(r.id, "accepted"))} className="flex-1 py-2 rounded-full bg-stone-900 text-white text-[12px]">Accept & claim</button></> :
+            {r.direction === "incoming" ? <><button disabled={busy !== null} onClick={() => void run(r.id, () => onResolveRequest(r.id, "declined"))} className="flex-1 py-2 rounded-full border border-stone-300 text-[12px]">Decline</button><button disabled={busy !== null} onClick={() => void run(r.id, () => onResolveRequest(r.id, "accepted"))} className="flex-1 py-2 rounded-full bg-stone-900 text-white text-[12px]">Give to {firstName(r.personName)}</button></> :
             <button disabled={busy !== null} onClick={() => void run(r.id, () => onResolveRequest(r.id, "cancelled"))} className="text-[12px] underline">Cancel request</button>}
-          </div> : <p className="mt-3 text-[12px] font-semibold capitalize text-stone-700">{r.status === "accepted" ? r.direction === "incoming" ? "Claimed by friend" : "Claim accepted" : r.status}</p>}
+          </div> : <p className="mt-3 text-[12px] font-semibold text-stone-700">{requestStatusText(r)}</p>}
         </article>)}
       </section>}
 
@@ -134,6 +138,17 @@ export default function Social({
     </div>
   );
 }
+function firstName(fullName: string) {
+  return fullName.trim().split(/\s+/)[0] || "friend";
+}
+
+function requestStatusText(r: ShareRequest) {
+  if (r.status === "accepted") return r.direction === "incoming" ? `Claimed by ${r.personName}` : "Claim accepted";
+  if (r.status === "declined") return "Declined";
+  if (r.status === "cancelled") return "Cancelled";
+  return r.status;
+}
+
 function Empty({ children }: { children: React.ReactNode }) {
   return <p className="text-[13px] text-stone-600 py-8 text-center">{children}</p>;
 }

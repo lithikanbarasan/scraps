@@ -13,6 +13,7 @@ import {
 import { useAuth } from '@/lib/auth';
 import { usePantry } from '@/lib/pantry';
 import { useProfile } from '@/lib/profile';
+import { useSocial } from '@/lib/social';
 import { getDaysLeft, getUrgency } from '@/shared/ingredientUtils';
 import type { Ingredient, UrgencyLevel } from '@/shared/types';
 
@@ -202,15 +203,21 @@ function ItemRow({ ingredient: ing, first, onPress }: { ingredient: Ingredient; 
           {ing.count || ing.quantity} {ing.unit} · ${ing.estimatedValue.toFixed(2)}
         </T>
       </View>
-      <T weight="medium" className={`text-[13px] ${urgencyText[ing.urgency]}`}>
-        {daysLeftLabel(ing.daysLeft)}
-      </T>
+      <View className="items-end" style={{ gap: 3 }}>
+        <T weight="medium" className={`text-[13px] ${urgencyText[ing.urgency]}`}>
+          {daysLeftLabel(ing.daysLeft)}
+        </T>
+        {ing.isShared && <T className="text-[11px] text-emerald-700">Shared</T>}
+      </View>
     </Pressable>
   );
 }
 
 function ItemDetail({ ingredient, onClose }: { ingredient: Ingredient; onClose: () => void }) {
   const { update, remove, saving, error } = usePantry();
+  const social = useSocial();
+  const [sharing, setSharing] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
   const [draftExpiry, setDraftExpiry] = useState(ingredient.expiryDate);
   const [draftCost, setDraftCost] = useState(String(ingredient.estimatedValue));
   const draftDays = getDaysLeft(draftExpiry);
@@ -266,9 +273,9 @@ function ItemDetail({ ingredient, onClose }: { ingredient: Ingredient; onClose: 
           </View>
         </View>
 
-        {error && (
+        {(error || shareError) && (
           <T className="text-[12px] text-red-600" accessibilityRole="alert">
-            {error}
+            {shareError ?? error}
           </T>
         )}
 
@@ -315,6 +322,31 @@ function ItemDetail({ ingredient, onClose }: { ingredient: Ingredient; onClose: 
 
         <View className="gap-3 mt-2">
           <PrimaryButton label="Save changes" onPress={() => void save()} busy={saving} />
+          {social.enabled && (
+            // Same rule as the website: expired items can be unshared but not newly shared.
+            <OutlineButton
+              label={
+                sharing
+                  ? 'Updating…'
+                  : ingredient.isShared
+                    ? 'Unshare from friends'
+                    : ingredient.daysLeft < 0
+                      ? 'Expired — update date to share'
+                      : 'Share with friends'
+              }
+              disabled={saving || sharing || (ingredient.daysLeft < 0 && !ingredient.isShared)}
+              onPress={() => {
+                setSharing(true);
+                setShareError(null);
+                void social
+                  .toggleShare(ingredient.id)
+                  .then((ok) => {
+                    if (!ok) setShareError('Could not change sharing. Please try again.');
+                  })
+                  .finally(() => setSharing(false));
+              }}
+            />
+          )}
           <OutlineButton label="Cancel" onPress={onClose} />
           <OutlineButton label="Remove from pantry" tone="danger" disabled={saving} onPress={confirmRemove} />
         </View>

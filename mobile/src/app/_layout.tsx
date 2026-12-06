@@ -13,6 +13,7 @@ import AuthScreen from '@/components/AuthScreen';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { PantryProvider } from '@/lib/pantry';
 import { ProfileProvider } from '@/lib/profile';
+import { SocialProvider } from '@/lib/social';
 
 // Keep the splash screen up until fonts are loaded and we know who is signed in.
 SplashScreen.preventAutoHideAsync();
@@ -52,7 +53,9 @@ function Gate() {
     // Keyed so switching between guest and an account starts from a clean pantry state.
     <ProfileProvider userId={userId}>
       <PantryProvider key={userId ?? 'guest'} mode={userId ? { kind: 'user', userId } : { kind: 'guest' }}>
-        <Slot />
+        <SocialProvider userId={userId}>
+          <Slot />
+        </SocialProvider>
       </PantryProvider>
     </ProfileProvider>
   );
