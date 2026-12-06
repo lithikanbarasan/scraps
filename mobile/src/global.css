@@ -1,0 +1,12 @@
+@import 'tailwindcss';
+@import 'uniwind';
+
+/* Same type pairing as the signed-in web app: Playfair Display headings, Inter body.
+   React Native needs one font family per weight, so each weight is its own utility. */
+@theme {
+  --font-display: 'PlayfairDisplay_500Medium';
+  --font-display-semibold: 'PlayfairDisplay_600SemiBold';
+  --font-sans: 'Inter_400Regular';
+  --font-sans-medium: 'Inter_500Medium';
+  --font-sans-semibold: 'Inter_600SemiBold';
+}
