@@ -148,6 +148,46 @@ export function OutlineButton({
   );
 }
 
+const segmentShadow = {
+  shadowColor: '#1c1917',
+  shadowOpacity: 0.08,
+  shadowRadius: 6,
+  shadowOffset: { width: 0, height: 2 },
+} as const;
+
+/** Pill-style segmented switch (Manual | Scan, For you | Saved | Cooked). */
+export function Segmented<V extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { id: V; label: string }[];
+  value: V;
+  onChange: (next: V) => void;
+}) {
+  return (
+    <View className="flex-row bg-stone-100 rounded-full" style={{ padding: 5 }}>
+      {options.map(({ id, label }) => {
+        const active = value === id;
+        return (
+          <Pressable
+            key={id}
+            onPress={() => onChange(id)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            className={`flex-1 rounded-full items-center justify-center ${active ? 'bg-white' : ''}`}
+            style={[{ height: 44 }, active && segmentShadow]}
+          >
+            <T weight="medium" className={`text-[14px] ${active ? 'text-stone-900' : 'text-stone-500'}`}>
+              {label}
+            </T>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function GuestBanner({ onSignIn }: { onSignIn: () => void }) {
   return (
     <View className="mx-6 mb-2 rounded-2xl border border-stone-200 bg-stone-50 px-4 py-3 flex-row items-center gap-3">

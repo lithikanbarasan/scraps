@@ -4,6 +4,7 @@ import {
   dedupeMealIds,
   pantryMatchCount,
   rankByPantryCoverage,
+  rankCandidateIds,
 } from "./recipePipeline";
 
 const yours = (ingredientLabel: string) => ({
@@ -28,6 +29,35 @@ describe("dedupeMealIds", () => {
     const ids = ["123", undefined, null, "456", "123"];
 
     expect(dedupeMealIds(ids)).toEqual(["123", "456"]);
+  });
+});
+
+describe("rankCandidateIds", () => {
+  it("puts recipes found under more pantry items first", () => {
+    // onion matches many meals; only "stew" also uses carrot and mushroom
+    const onion = ["pie", "curry", "stew"];
+    const carrot = ["stew", "soup"];
+    const mushroom = ["stew", "soup", "risotto"];
+
+    expect(rankCandidateIds([onion, carrot, mushroom])).toEqual([
+      "stew",
+      "soup",
+      "pie",
+      "curry",
+      "risotto",
+    ]);
+  });
+
+  it("counts a meal once per pantry item even if several searches for that item found it", () => {
+    // e.g. "red onion" and "onion" both returned "pie"
+    const onion = ["pie", "pie"];
+    const carrot = ["soup"];
+
+    expect(rankCandidateIds([onion, carrot])).toEqual(["pie", "soup"]);
+  });
+
+  it("returns nothing for an empty pantry", () => {
+    expect(rankCandidateIds([])).toEqual([]);
   });
 });
 

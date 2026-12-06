@@ -8,14 +8,25 @@ import {
   type PantryLite,
 } from "@/lib/themealdb/mapMeal";
 import {
-  dedupeMealIds,
   rankByPantryCoverage,
+  rankCandidateIds,
 } from "@/lib/themealdb/recipePipeline";
 
 export const runtime = "nodejs";
 
 const MAX_LOOKUPS = 40;
-const MAX_FILTER_QUERIES = 14;
+const MAX_FILTER_QUERIES = 20;
+/** How many TheMealDB requests run at once; small to stay polite to the free API. */
+const BATCH_SIZE = 6;
+
+/** Run `fn` over `items` a batch at a time, keeping results in input order. */
+async function mapInBatches<T, R>(items: T[], size: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = [];
+  for (let i = 0; i < items.length; i += size) {
+    results.push(...(await Promise.all(items.slice(i, i + size).map(fn))));
+  }
+  return results;
+}
 
 /** Build recipe list from TheMealDB: baseline `search.php?f=a` plus meals that use pantry ingredients. */
 export async function POST(req: Request) {
@@ -27,60 +38,58 @@ export async function POST(req: Request) {
       "name" | "urgency" | "daysLeft"
     >[];
 
-    const pantry: PantryLite[] = ingredients.map((i) => ({
-      name: i.name,
-      urgency: i.urgency,
-      daysLeft: i.daysLeft,
-    }));
+    // Expired items are probably gone, so they don't steer recipe suggestions.
+    // (They still show as "Expired" in the pantry.) Duplicate names are searched once.
+    const seenNames = new Set<string>();
+    const pantry: PantryLite[] = ingredients
+      .filter((i) => !(typeof i.daysLeft === "number" && i.daysLeft < 0))
+      .filter((i) => {
+        const key = i.name.trim().toLowerCase();
+        if (!key || seenNames.has(key)) return false;
+        seenNames.add(key);
+        return true;
+      })
+      .map((i) => ({
+        name: i.name,
+        urgency: i.urgency,
+        daysLeft: i.daysLeft,
+      }));
 
-    // Collect candidate recipe IDs from TheMealDB.
-    // The same meal may appear from multiple searches, so duplicates
-    // are removed before performing individual meal lookups.
-    const candidateIds: string[] = [];
-
-
-    // Keep track of ingredient queries so the same search
-    // is not sent to TheMealDB more than once.
+    // Pick searches round-robin across the pantry (each item's main name first, then its
+    // variants), so one common ingredient can't use up every search.
+    const queriesPerItem = pantry.map((p) => ingredientFilterQueries(p.name));
+    const searches: { itemIndex: number; query: string }[] = [];
     const tried = new Set<string>();
-
-    for (const pantryItem of pantry) {
-      for (const query of ingredientFilterQueries(pantryItem.name)) {
-        if (tried.size >= MAX_FILTER_QUERIES) break;
-
+    for (let round = 0; searches.length < MAX_FILTER_QUERIES; round++) {
+      let addedThisRound = false;
+      queriesPerItem.forEach((queries, itemIndex) => {
+        const query = queries[round];
+        if (!query || searches.length >= MAX_FILTER_QUERIES) return;
+        addedThisRound = true;
         const key = query.toLowerCase();
-
-        if (tried.has(key)) continue;
-
+        if (tried.has(key)) return;
         tried.add(key);
-
-        try {
-          const ids = await filterByIngredient(query);
-          candidateIds.push(...ids);
-        } catch {
-          // TheMealDB may not recognize every ingredient name.
-        }
-      }
+        searches.push({ itemIndex, query });
+      });
+      if (!addedThisRound) break;
     }
 
-    // Remove duplicate IDs before performing recipe lookups.
-    const ids = dedupeMealIds(candidateIds).slice(
-      0,
-      MAX_LOOKUPS + 20
-    );
-
-    const meals: NonNullable<
-      Awaited<ReturnType<typeof lookupMeal>>
-    >[] = [];
-
-    for (const id of ids) {
-      if (meals.length >= MAX_LOOKUPS) break;
-
-      const meal = await lookupMeal(id);
-
-      if (meal) {
-        meals.push(meal);
+    // Run the searches a few at a time and remember which pantry item found each meal.
+    const idsPerItem: string[][] = pantry.map(() => []);
+    await mapInBatches(searches, BATCH_SIZE, async ({ itemIndex, query }) => {
+      try {
+        idsPerItem[itemIndex].push(...(await filterByIngredient(query)));
+      } catch {
+        // TheMealDB may not recognize every ingredient name.
       }
-    }
+    });
+
+    // Look up the meals that matched the most pantry items first.
+    const ids = rankCandidateIds(idsPerItem).slice(0, MAX_LOOKUPS + 20);
+    const looked = await mapInBatches(ids, BATCH_SIZE, (id) => lookupMeal(id).catch(() => null));
+    const meals = looked
+      .filter((meal): meal is NonNullable<typeof meal> => meal !== null)
+      .slice(0, MAX_LOOKUPS);
 
     let recipes: Recipe[] = meals.map((meal) =>
       mealToRecipe(meal, pantry)
