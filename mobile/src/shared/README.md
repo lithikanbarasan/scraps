@@ -7,4 +7,4 @@ These files are copies of the web app's versions. Keep them in sync until both a
 | `types.ts`                | `components/types.ts`          |
 | `ingredientUtils.ts`      | `components/ingredientUtils.ts` |
 | `pantryItems.ts`          | `lib/pantryItems.ts` (import paths adjusted) |
-| `fetchDetectedIngredients.ts` | `components/fetchDetectedIngredients.ts` (calls the hosted API URL) |
+| `fetchDetectedIngredients.ts` | `components/fetchDetectedIngredients.ts` (calls the hosted API URL and sends the user's token) |

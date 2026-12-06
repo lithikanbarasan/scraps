@@ -9,11 +9,13 @@ export interface DetectedIngredient {
 const apiBaseUrl = process.env.EXPO_PUBLIC_API_URL ?? "https://scraps-one.vercel.app";
 
 export async function fetchDetectedIngredients(
-  imageBase64: string
+  imageBase64: string,
+  // Mobile: no cookies, so the signed-in user's Supabase token goes in the header.
+  accessToken: string
 ): Promise<DetectedIngredient[]> {
   const res = await fetch(`${apiBaseUrl}/api/ingredients/detect`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
     body: JSON.stringify({ imageBase64 }),
   });
 
