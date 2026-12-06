@@ -9,3 +9,4 @@ build
 *.patch
 *.tsbuildinfo
 .DS_Store
+mobile
