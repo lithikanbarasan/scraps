@@ -104,7 +104,6 @@ export default function Social({
       </section>}
 
       {tab === "requests" && <section className="space-y-3">
-        <p className="text-[12px] text-stone-600">When you give an item to a friend, it’s removed from everyone’s available feed.</p>
         {shareRequests.length === 0 && !loading && <Empty>No requests yet.</Empty>}
         {shareRequests.map(r => <article key={r.id} className="border border-stone-200 rounded-2xl p-4">
           <p className="text-[12px] text-stone-600">{r.direction === "incoming" ? `${r.personName} requested your item` : `Requested from ${r.personName}`}</p>

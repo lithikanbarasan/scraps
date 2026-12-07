@@ -213,10 +213,7 @@ export default function ScanPanel() {
       {addedNames.length > 0 && (
         <T className="text-[13px] text-emerald-700 text-center">Added {addedNames.join(', ')} ✓</T>
       )}
-      <T className="text-[12px] text-stone-500 text-center leading-[18px]">
-        Snap or upload a grocery photo. AI detects ingredients, quantities, and estimated expiry — review and edit before
-        saving.
-      </T>
+      
 
       <Modal
         visible={reviewItems !== null}

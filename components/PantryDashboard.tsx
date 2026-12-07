@@ -28,6 +28,13 @@ const urgencyText: Record<UrgencyLevel, string> = {
   green: "text-stone-400",
 };
 
+function greeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning,";
+  if (hour < 18) return "Good afternoon,";
+  return "Good evening,";
+}
+
 export default function PantryDashboard({
   ingredients,
   userFirstName,
@@ -47,10 +54,10 @@ export default function PantryDashboard({
     filter === "all" ? sorted : sorted.filter((i) => i.urgency === filter);
 
   const totalValue = ingredients.reduce((s, i) => s + i.estimatedValue, 0);
-  const atRisk = ingredients
-    .filter((i) => i.urgency !== "green")
-    .reduce((s, i) => s + i.estimatedValue, 0);
-  const redCount = ingredients.filter((i) => i.urgency === "red").length;
+  // "Expiring soon" and "At risk" both mean Urgent + Soon (5 days or less), so the two always agree.
+  const expiringSoon = ingredients.filter((i) => i.urgency !== "green");
+  const atRisk = expiringSoon.reduce((s, i) => s + i.estimatedValue, 0);
+  const expiringCount = expiringSoon.length;
 
   const detail = detailId
     ? ingredients.find((i) => i.id === detailId)
@@ -102,13 +109,16 @@ export default function PantryDashboard({
     <div className="flex flex-col gap-7 px-6 pt-5 pb-2 relative">
       <div>
         <h1 className="font-display text-[34px] leading-[1.1] tracking-[-0.01em] text-stone-900">
-          Good morning,
+          {/* Server and browser clocks can differ, so the greeting may change on load. */}
+          <span suppressHydrationWarning>{greeting()}</span>
           <br />
           {userFirstName}.
         </h1>
         <p className="text-[13px] text-stone-500 mt-3 leading-relaxed">
           You have{" "}
-          <span className="text-stone-900 font-medium">{redCount} items</span>{" "}
+          <span className="text-stone-900 font-medium">
+            {expiringCount} {expiringCount === 1 ? "item" : "items"}
+          </span>{" "}
           expiring soon.
         </p>
       </div>

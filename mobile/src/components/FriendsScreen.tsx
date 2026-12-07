@@ -1,7 +1,10 @@
 import { useFocusEffect } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useCallback, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
 
+import { useAuth } from '@/lib/auth';
+import { useHiddenRequests } from '@/lib/hiddenRequests';
 import { usePantry } from '@/lib/pantry';
 import { HANDLE_PATTERN, useSocial, type Resolution, type ShareRequest } from '@/lib/social';
 
@@ -38,6 +41,9 @@ function SignedInFriends() {
     resolveRequest,
   } = useSocial();
   const { items } = usePantry();
+  const { session } = useAuth();
+  const { isHidden, hide } = useHiddenRequests(session?.user.id);
+  const visibleRequests = shareRequests.filter((r) => !isHidden(r));
   // Until someone picks a tab, start on Friends if they have no accepted friends yet (set a handle,
   // invite someone), otherwise on Available. Derived so it updates once connections load.
   const [pickedTab, setTab] = useState<Tab | null>(null);
@@ -224,11 +230,8 @@ function SignedInFriends() {
 
         {tab === 'requests' && (
           <Section title="Requests">
-            <T className="text-[12px] text-stone-600">
-              When you give an item to a friend, it’s removed from everyone’s available feed.
-            </T>
-            {shareRequests.length === 0 && !loading && <Empty>No requests yet.</Empty>}
-            {shareRequests.map((r) => {
+            {visibleRequests.length === 0 && !loading && <Empty>No requests yet.</Empty>}
+            {visibleRequests.map((r) => {
               const resolve = (resolution: Resolution) => void run(r.id, () => resolveRequest(r.id, resolution));
               return (
                 <Card key={r.id}>
@@ -268,9 +271,22 @@ function SignedInFriends() {
                       </Pressable>
                     )
                   ) : (
-                    <T weight="semibold" className="text-[12px] text-stone-700" style={{ marginTop: 12 }}>
-                      {requestStatusText(r)}
-                    </T>
+                    // Finished requests can be cleared from the list. Clearing only hides it on this
+                    // phone; the claim and handover already happened and are not undone.
+                    <View className="flex-row items-center justify-between" style={{ marginTop: 12 }}>
+                      <T weight="semibold" className="text-[12px] text-stone-700">
+                        {requestStatusText(r)}
+                      </T>
+                      <Pressable
+                        onPress={() => hide(r)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Remove from list"
+                        hitSlop={10}
+                        className="active:opacity-50"
+                      >
+                        <SymbolView name="trash" size={17} tintColor="#a8a29e" />
+                      </Pressable>
+                    </View>
                   )}
                 </Card>
               );
