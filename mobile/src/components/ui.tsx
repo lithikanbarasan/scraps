@@ -1,4 +1,5 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
+import * as WebBrowser from 'expo-web-browser';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, Text, View, type TextProps } from 'react-native';
 
@@ -184,6 +185,24 @@ export function Segmented<V extends string>({
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+const SITE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://scraps-one.vercel.app';
+
+/** Privacy Policy · Support links (Apple requires the privacy policy to be reachable in the app). */
+export function LegalLinks() {
+  const open = (path: string) => void WebBrowser.openBrowserAsync(`${SITE_URL}${path}`);
+  return (
+    <View className="flex-row items-center justify-center" style={{ gap: 14, paddingVertical: 8 }}>
+      <Pressable onPress={() => open('/privacy')} accessibilityRole="link" hitSlop={6} className="active:opacity-60">
+        <T className="text-[12px] text-stone-500 underline">Privacy Policy</T>
+      </Pressable>
+      <T className="text-[12px] text-stone-300">·</T>
+      <Pressable onPress={() => open('/support')} accessibilityRole="link" hitSlop={6} className="active:opacity-60">
+        <T className="text-[12px] text-stone-500 underline">Support</T>
+      </Pressable>
     </View>
   );
 }

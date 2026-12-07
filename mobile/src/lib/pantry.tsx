@@ -22,6 +22,8 @@ type PantryState = {
   add: (ingredient: Ingredient) => Promise<boolean>;
   update: (id: string, changes: Partial<Ingredient>) => Promise<boolean>;
   remove: (id: string) => Promise<boolean>;
+  /** Update shared flags after sharing changes (no database write; sharing lives in share_listings). */
+  setSharedIds: (sharedIds: Set<string>) => void;
 };
 
 const PantryContext = createContext<PantryState | null>(null);
@@ -116,16 +118,18 @@ export function PantryProvider({ mode, children }: { mode: PantryMode; children:
       return;
     }
 
-    const { data, error: loadError } = await supabase
-      .from('pantry_items')
-      .select('*')
-      .eq('user_id', userId)
-      .order('expires_on', { ascending: true });
+    const [{ data, error: loadError }, { data: ownListings, error: listingError }] = await Promise.all([
+      supabase.from('pantry_items').select('*').eq('user_id', userId).order('expires_on', { ascending: true }),
+      // Same as the website: which of my items are currently shared with friends.
+      supabase.from('share_listings').select('pantry_item_id').eq('owner_id', userId).eq('status', 'active'),
+    ]);
     if (loadError) {
       console.error('Failed to load pantry:', loadError);
       setError('We couldn’t load your pantry. Pull down to try again.');
     } else {
-      commit((data ?? []).map(pantryRowToIngredient));
+      if (listingError) console.error('Failed to load sharing status:', listingError);
+      const sharedIds = new Set((ownListings ?? []).map((l) => l.pantry_item_id));
+      commit((data ?? []).map((row) => ({ ...pantryRowToIngredient(row), isShared: sharedIds.has(row.id) })));
     }
     setLoading(false);
   }, [userId]);
@@ -209,8 +213,15 @@ export function PantryProvider({ mode, children }: { mode: PantryMode; children:
     return true;
   };
 
+  const setSharedIds = useCallback((sharedIds: Set<string>) => {
+    const current = itemsRef.current;
+    if (current.every((item) => item.isShared === sharedIds.has(item.id))) return;
+    itemsRef.current = current.map((item) => ({ ...item, isShared: sharedIds.has(item.id) }));
+    setItems(itemsRef.current);
+  }, []);
+
   return (
-    <PantryContext.Provider value={{ mode, items, loading, error, saving, reload, add, update, remove }}>
+    <PantryContext.Provider value={{ mode, items, loading, error, saving, reload, add, update, remove, setSharedIds }}>
       {children}
     </PantryContext.Provider>
   );

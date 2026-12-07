@@ -3,13 +3,15 @@ import { Alert, ScrollView, View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
 import { useProfile } from '@/lib/profile';
+import { useSocial } from '@/lib/social';
 import { supabase } from '@/lib/supabase';
 
-import { OutlineButton, PrimaryButton, ScreenHeader, T } from './ui';
+import { LegalLinks, OutlineButton, PrimaryButton, ScreenHeader, T } from './ui';
 
 export default function ProfileScreen() {
   const { session, guest, exitGuest } = useAuth();
   const { firstName, lastName } = useProfile();
+  const { myHandle } = useSocial();
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -26,6 +28,7 @@ export default function ProfileScreen() {
             with friends.
           </T>
           <PrimaryButton label="Sign in / Sign up" onPress={exitGuest} />
+          <LegalLinks />
         </View>
       </ScrollView>
     );
@@ -102,6 +105,7 @@ export default function ProfileScreen() {
               </T>
             )}
             <T numberOfLines={1} className="text-[12px] text-stone-500 mt-0.5">
+              {myHandle ? `@${myHandle} · ` : ''}
               {session.user.email}
             </T>
           </View>
@@ -122,6 +126,7 @@ export default function ProfileScreen() {
             disabled={deleting}
           />
         </View>
+        <LegalLinks />
       </View>
     </ScrollView>
   );

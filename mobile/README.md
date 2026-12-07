@@ -1,56 +1,64 @@
-# Welcome to your Expo app 👋
+# Scraps — iOS app
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Native app for Scraps (Expo SDK 58, React Native, Expo Router). It uses the same Supabase project as the website and calls the website's API routes (ingredient scan, recipes) on Vercel.
 
-## Get started
+## Run it on your phone (Expo Go)
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+Needs Node 22.13+ or 24.3+ (`nvm use` reads `.nvmrc`).
 
 ```bash
-npm run reset-project
+cd mobile
+nvm use
+npm install
+npx expo start
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Scan the QR code with the iPhone Camera app; it opens in Expo Go (sign in to Expo Go with the same Expo account as the CLI). Run this from `mobile/`, not the repo root.
 
-### Other setup steps
+### `.env.local` (git-ignored)
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```env
+EXPO_PUBLIC_SUPABASE_URL=...            # same value as the website's NEXT_PUBLIC_SUPABASE_URL
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=...  # same value as NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+EXPO_PUBLIC_API_URL=https://scraps-one.vercel.app
+```
 
-## Learn more
+## Build for TestFlight / the App Store
 
-To learn more about developing your project with Expo, look at the following resources:
+Needs an Apple Developer Program membership (yours, or a team you've been added to as App Manager/Admin).
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+1. Link the project to your Expo account (adds a project ID to `app.json`):
 
-## Join the community
+   ```bash
+   npx eas-cli@latest init
+   ```
 
-Join our community of developers creating universal apps.
+2. Cloud builds can't see `.env.local`, so store the Supabase values in Expo once per environment (the publishable key is public by design; row level security protects the data):
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+   ```bash
+   npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_URL --value <url> --environment production --visibility plaintext
+   npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY --value <key> --environment production --visibility plaintext
+   ```
+
+   `EXPO_PUBLIC_API_URL` is already set in `eas.json`.
+
+3. Build in the cloud (no Xcode needed; signs in to Apple and manages certificates):
+
+   ```bash
+   npx eas-cli@latest build --platform ios --profile production
+   ```
+
+4. Upload to App Store Connect / TestFlight:
+
+   ```bash
+   npx eas-cli@latest submit --platform ios --latest
+   ```
+
+Bundle ID: `com.lithika.scraps` (permanent once uploaded). Build numbers increase automatically (`appVersionSource: remote`).
+
+## Code layout
+
+- `src/app/` — routes (`(tabs)/` holds Pantry, Cook, Add, Friends, Profile)
+- `src/components/` — screens and UI
+- `src/lib/` — Supabase client, auth, pantry, profile, social and recipe logic
+- `src/shared/` — files copied from the website; see `src/shared/README.md` and keep them in sync
