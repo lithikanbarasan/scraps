@@ -23,8 +23,11 @@ export default function TabLayout() {
       <NativeTabs.Trigger name="friends">
         <NativeTabs.Trigger.Label>Friends</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="person.2.fill" />
-        {/* Invites and item requests waiting on you. */}
-        <NativeTabs.Trigger.Badge hidden={pendingCount === 0}>{String(pendingCount)}</NativeTabs.Trigger.Badge>
+        {/* Invites and item requests waiting on you. A badge with no text isn't shown,
+            which hides it reliably at zero (`hidden` alone still showed "0"). */}
+        <NativeTabs.Trigger.Badge hidden={pendingCount === 0}>
+          {pendingCount > 0 ? String(pendingCount) : undefined}
+        </NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile">
         <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>

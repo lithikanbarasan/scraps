@@ -6,7 +6,7 @@ import { useProfile } from '@/lib/profile';
 import { useSocial } from '@/lib/social';
 import { supabase } from '@/lib/supabase';
 
-import { OutlineButton, PrimaryButton, ScreenHeader, T } from './ui';
+import { LegalLinks, OutlineButton, PrimaryButton, ScreenHeader, T } from './ui';
 
 export default function ProfileScreen() {
   const { session, guest, exitGuest } = useAuth();
@@ -28,6 +28,7 @@ export default function ProfileScreen() {
             with friends.
           </T>
           <PrimaryButton label="Sign in / Sign up" onPress={exitGuest} />
+          <LegalLinks />
         </View>
       </ScrollView>
     );
@@ -125,6 +126,7 @@ export default function ProfileScreen() {
             disabled={deleting}
           />
         </View>
+        <LegalLinks />
       </View>
     </ScrollView>
   );

@@ -12,6 +12,7 @@ import {
   type TextInputProps,
 } from 'react-native';
 import { SafeAreaView } from '@/components/SafeArea';
+import { LegalLinks } from '@/components/ui';
 
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
@@ -194,6 +195,7 @@ export default function AuthScreen() {
               </Text>
             </Pressable>
           </View>
+          <LegalLinks />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
