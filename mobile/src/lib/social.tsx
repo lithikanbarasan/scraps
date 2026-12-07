@@ -27,6 +27,8 @@ export type ShareRequest = {
   ingredientEmoji: string;
   quantity: string;
   status: string;
+  /** Changes whenever the request changes, including when a friend asks for the same item again. */
+  updatedAt: string;
 };
 
 export type Resolution = 'accepted' | 'declined' | 'cancelled';
@@ -159,6 +161,7 @@ export function SocialProvider({ userId, children }: { userId: string | null; ch
           ingredientEmoji: r.ingredient_emoji,
           quantity: r.quantity,
           status: r.status,
+          updatedAt: r.updated_at,
         };
       }),
     );

@@ -498,10 +498,6 @@ export default function AddIngredient({ onAdd }: AddIngredientProps) {
               {scanError ?? saveError}
             </p>
           )}
-          <p className="text-[12px] text-stone-500 leading-relaxed text-center px-4">
-            Snap or upload a grocery photo. AI detects ingredients, quantities, and
-            estimated expiry — review and edit before saving.
-          </p>
         </div>
       ) : (
         <div className="flex flex-col gap-5">

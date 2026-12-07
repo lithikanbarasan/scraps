@@ -66,8 +66,10 @@ export default function PantryScreen() {
 
   const filtered = filter === 'all' ? items : items.filter((i) => i.urgency === filter);
   const totalValue = items.reduce((sum, i) => sum + i.estimatedValue, 0);
-  const atRisk = items.filter((i) => i.urgency !== 'green').reduce((sum, i) => sum + i.estimatedValue, 0);
-  const redCount = items.filter((i) => i.urgency === 'red').length;
+  // "Expiring soon" and "At risk" both mean Urgent + Soon (5 days or less), so the two always agree.
+  const expiringSoon = items.filter((i) => i.urgency !== 'green');
+  const atRisk = expiringSoon.reduce((sum, i) => sum + i.estimatedValue, 0);
+  const expiringCount = expiringSoon.length;
   const detail = detailId ? items.find((i) => i.id === detailId) : undefined;
 
   const onRefresh = async () => {
@@ -94,7 +96,7 @@ export default function PantryScreen() {
               {guest ? 'guest' : firstName ?? 'there'}.
             </T>
             <T className="text-[13px] text-stone-500 mt-3">
-              You have <T weight="medium">{redCount} {redCount === 1 ? 'item' : 'items'}</T> expiring soon.
+              You have <T weight="medium">{expiringCount} {expiringCount === 1 ? 'item' : 'items'}</T> expiring soon.
             </T>
           </View>
 
