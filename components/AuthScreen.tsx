@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { pressDark, pressOutline } from "./pressableStyles";
+import { LegalLinks } from "./ui";
 
 type Mode = "signIn" | "signUp";
 
@@ -63,7 +64,7 @@ export default function AuthScreen({
   };
 
   return (
-    <main className="min-h-screen bg-stone-200 flex items-center justify-center p-4 font-sans">
+    <main className="min-h-screen bg-stone-200 flex flex-col items-center justify-center gap-2 p-4 font-sans">
       <section className="w-full max-w-sm rounded-[28px] bg-white border border-stone-300 shadow-2xl p-7">
         <h1 className="font-display text-[34px] text-stone-900">Scraps</h1>
         <p className="text-[13px] text-stone-500 mt-2">
@@ -162,6 +163,7 @@ export default function AuthScreen({
           {mode === "signIn" ? "Need an account? Sign up" : "Already have an account? Sign in"}
         </button>
       </section>
+      <LegalLinks />
     </main>
   );
 }

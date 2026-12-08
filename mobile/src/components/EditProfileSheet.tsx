@@ -7,16 +7,25 @@ import { HANDLE_PATTERN, useSocial } from '@/lib/social';
 import { FieldLabel, PrimaryButton, T } from './ui';
 
 /** Edit first name, last name and @handle. Opened by tapping the card on the Profile tab. */
-export default function EditProfileSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+export default function EditProfileSheet({
+  visible,
+  email,
+  onClose,
+}: {
+  visible: boolean;
+  /** Shown so the full address is visible; it can't be changed here. */
+  email: string;
+  onClose: () => void;
+}) {
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       {/* Mounted only while open, so the fields start from the saved values each time. */}
-      {visible && <EditProfileForm onClose={onClose} />}
+      {visible && <EditProfileForm email={email} onClose={onClose} />}
     </Modal>
   );
 }
 
-function EditProfileForm({ onClose }: { onClose: () => void }) {
+function EditProfileForm({ email, onClose }: { email: string; onClose: () => void }) {
   const { firstName, lastName, saveNames } = useProfile();
   const { myHandle, changeHandle } = useSocial();
   const [first, setFirst] = useState(firstName ?? '');
@@ -110,6 +119,13 @@ function EditProfileForm({ onClose }: { onClose: () => void }) {
           <T className="text-[12px] text-stone-500 leading-[17px]">
             Friends find you by your handle. Changing it keeps your friends, and your old handle becomes free for
             others.
+          </T>
+        </View>
+
+        <View style={{ gap: 6 }}>
+          <FieldLabel>Email</FieldLabel>
+          <T className="text-[16px] text-stone-500 border-b border-stone-100" style={{ paddingVertical: 8 }}>
+            {email}
           </T>
         </View>
 

@@ -6,7 +6,7 @@ import AddIngredient from "./AddIngredient";
 import Recipes from "./Recipes";
 import Social, { type FriendConnection, type ShareRequest } from "./Social";
 import Profile from "./Profile";
-import NotificationsSheet from "./NotificationsSheet";
+import PhoneShell from "./PhoneShell";
 import EditProfileSheet from "./EditProfileSheet";
 import AuthScreen from "./AuthScreen";
 import CompleteProfileScreen from "./CompleteProfileScreen";
@@ -15,7 +15,6 @@ import GuestApp from "./GuestApp";
 import {
   Ingredient,
   FriendPost,
-  Notification,
   UserProfile,
 } from "./types";
 import { getDaysLeft, getUrgency } from "./ingredientUtils";
@@ -31,15 +30,6 @@ import type { Database } from "../lib/supabase/database.types";
 
 type Tab = "pantry" | "add" | "recipes" | "social" | "profile";
 type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
-
-/* Cook (chef hat) and Add (+) are swapped vs. the original order */
-const tabs: { id: Tab; label: string }[] = [
-  { id: "pantry", label: "Pantry" },
-  { id: "recipes", label: "Cook" },
-  { id: "add", label: "Add" },
-  { id: "social", label: "Friends" },
-  { id: "profile", label: "Home" },
-];
 
 function profileHasRealName(row: ProfileRow | null): boolean {
   return Boolean(row?.first_name?.trim() && row?.last_name?.trim());
@@ -60,67 +50,6 @@ function toUserProfile(row: ProfileRow, email: string): UserProfile {
   };
 }
 
-// Monoline icons: 1.5 stroke, neutral, consistent geometry
-function TabIcon({ id, active }: { id: Tab; active: boolean }) {
-  const stroke = active ? "#0c0a09" : "#a8a29e";
-  const common = {
-    width: 22,
-    height: 22,
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke,
-    strokeWidth: 1.5,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-  };
-  switch (id) {
-    case "pantry":
-      // Grocery basket + handle, pantry ingredients (no jar, no tab badge)
-      return (
-        <svg {...common}>
-          <path d="M8 9V7.5a4 4 0 018 0V9" />
-          <path d="M5 10h14l-1.5 10a2 2 0 01-2 1.5H8.5a2 2 0 01-2-1.5L5 10z" />
-        </svg>
-      );
-    case "add":
-      return (
-        <svg {...common}>
-          <line x1="12" y1="5" x2="12" y2="19" />
-          <line x1="5" y1="12" x2="19" y2="12" />
-        </svg>
-      );
-    case "recipes":
-      // Fork & knife, "meals" / dining (readable at 22px)
-      return (
-        <svg {...common}>
-          <path d="M8 4v15" />
-          <path d="M6 4v4M8 4v4M10 4v4" />
-          <path d="M17 4l5 15" />
-          <path d="M17 4l3 4v7l-3 4" />
-        </svg>
-      );
-    case "social":
-      // Two people
-      return (
-        <svg {...common}>
-          <circle cx="9" cy="9" r="3" />
-          <path d="M3 19c0-3 2.7-5 6-5s6 2 6 5" />
-          <circle cx="17" cy="8" r="2.5" />
-          <path d="M15 14c2.5 0 5 1.5 5 4" />
-        </svg>
-      );
-    case "profile":
-      // Settings / more
-      return (
-        <svg {...common}>
-          <line x1="5" y1="7" x2="19" y2="7" />
-          <line x1="5" y1="12" x2="19" y2="12" />
-          <line x1="5" y1="17" x2="19" y2="17" />
-        </svg>
-      );
-  }
-}
-
 export default function ScrapsApp() {
   const supabase = useMemo(() => createClient(), []);
 
@@ -136,9 +65,7 @@ export default function ScrapsApp() {
   const [pantryError, setPantryError] = useState<string | null>(null);
   const [savingPantry, setSavingPantry] = useState(false);
   const [pantryReloadKey, setPantryReloadKey] = useState(0);
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileEditOpen, setProfileEditOpen] = useState(false);
-  const [notifications] = useState<Notification[]>([]);
   const [connections, setConnections] = useState<FriendConnection[]>([]);
   const [friendPosts, setFriendPosts] = useState<FriendPost[]>([]);
   const [shareRequests, setShareRequests] = useState<ShareRequest[]>([]);
@@ -279,7 +206,7 @@ export default function ScrapsApp() {
           id: r.id, listingId: r.listing_id, direction: r.owner_id === uid ? "incoming" as const : "outgoing" as const,
           personName: [person?.first_name, person?.last_name].filter(Boolean).join(" ") || "Friend",
           ingredientName: r.ingredient_name, ingredientEmoji: r.ingredient_emoji,
-          quantity: r.quantity, status: r.status,
+          quantity: r.quantity, status: r.status, updatedAt: r.updated_at,
         };
       }));
       setFriendPosts(listings.flatMap(l => {
@@ -463,8 +390,6 @@ export default function ScrapsApp() {
     return true;
   };
 
-  const openNotifications = () => setNotificationsOpen(true);
-
   /** Saves name and handle together. Returns an error message, or null when saved. */
   const saveProfile = async (next: { firstName: string; lastName: string; handle: string }): Promise<string | null> => {
     if (!session) return "We couldn’t save your profile. Please try again.";
@@ -524,7 +449,6 @@ export default function ScrapsApp() {
     setConnections([]);
     setFriendPosts([]);
     setShareRequests([]);
-    setNotificationsOpen(false);
     setProfileEditOpen(false);
     setActiveTab("pantry");
   }
@@ -587,173 +511,78 @@ export default function ScrapsApp() {
   }
 
   const userProfile = toUserProfile(profile!, session.user.email ?? "");
-  const unreadNotifs = notifications.filter((n) => !n.read).length;
-  const notifBadge = unreadNotifs > 0 ? (unreadNotifs > 9 ? "9+" : String(unreadNotifs)) : null;
+  // Invites and item requests waiting on the user, like the app's Friends badge.
+  const friendsBadge =
+    connections.filter((c) => c.incoming && c.status === "pending").length +
+    shareRequests.filter((r) => r.direction === "incoming" && r.status === "pending").length;
 
   return (
-    <>
-      {/* Font loading: Playfair (display serif) + Inter (body sans) */}
-      <style jsx global>{`
-        @import url("https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Inter:wght@400;500;600&display=swap");
-        .font-display {
-          font-family: "Playfair Display", Georgia, serif;
-          font-feature-settings: "ss01";
-        }
-        .font-sans-i {
-          font-family: "Inter", system-ui, sans-serif;
-        }
-      `}</style>
-
-      <div className="min-h-screen bg-stone-200 flex items-start justify-center py-6 px-4 font-sans-i">
-        {/* Phone frame, fixed height so the tab bar stays at the bottom of the screen */}
-        <div className="relative w-full max-w-sm bg-white rounded-[44px] border border-stone-300 overflow-hidden shadow-2xl flex flex-col h-[812px] max-h-[calc(100vh-48px)]">
-          <NotificationsSheet
-            open={notificationsOpen}
-            onClose={() => setNotificationsOpen(false)}
-            notifications={notifications}
-            onMarkAllRead={() => {}}
-            onMarkRead={() => {}}
-          />
-          <EditProfileSheet
-            key={
-              profileEditOpen
-                ? `open-${userProfile.firstName}-${userProfile.lastName}-${profile?.handle ?? ""}`
-                : "closed"
-            }
-            open={profileEditOpen}
-            onClose={() => setProfileEditOpen(false)}
-            firstName={userProfile.firstName}
-            lastName={userProfile.lastName}
-            handle={profile?.handle ?? ""}
-            onSave={saveProfile}
-          />
-          {/* iPhone-style chrome: island + nav row (avatar · centered title · mail) */}
-          <header className="shrink-0 bg-white">
-            <div className="flex justify-center pt-3 pb-2" aria-hidden>
-              <div className="h-[31px] w-[126px] rounded-[20px] bg-stone-900 shadow-inner shadow-black/15" />
-            </div>
-            <div className="flex items-center min-h-[44px] px-4 pb-3 pt-0.5">
-              <div className="w-11 shrink-0 flex justify-start items-center">
-                <button
-                  type="button"
-                  onClick={() => setProfileEditOpen(true)}
-                  className={`w-11 h-11 rounded-full bg-stone-100 flex items-center justify-center text-sm font-medium text-stone-600 border border-stone-200 ${pressFlat}`}
-                  aria-label="Edit profile"
-                >
-                  {userProfile.initials}
-                </button>
-              </div>
-              <h1 className="flex-1 min-w-0 text-center font-display text-[30px] font-semibold tracking-[-0.02em] text-stone-900 leading-snug px-2">
-                Scraps
-              </h1>
-              <div className="w-11 shrink-0 flex justify-end items-center">
-                <button
-                  type="button"
-                  onClick={openNotifications}
-                  className={`relative w-10 h-10 rounded-full bg-stone-100 flex items-center justify-center text-stone-800 border border-stone-200/80 ${pressFlat}`}
-                  aria-label={
-                    unreadNotifs > 0
-                      ? `Notifications, ${unreadNotifs} unread`
-                      : "Notifications"
-                  }
-                >
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <rect x="3" y="5" width="18" height="14" rx="2" />
-                    <path d="m3 7 8.5 6.5a2 2 0 0 0 2.5 0L21 7" />
-                  </svg>
-                  {notifBadge !== null && (
-                    <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-[5px] rounded-full bg-red-500 text-white text-[10px] font-bold leading-none flex items-center justify-center tabular-nums ring-2 ring-white">
-                      {notifBadge}
-                    </span>
-                  )}
-                </button>
-              </div>
-            </div>
-          </header>
-
-          {/* Screen content, scrolls; nav stays pinned to the frame bottom */}
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain pb-[88px]">
-            {activeTab === "pantry" && (
-              <PantryDashboard
-                ingredients={ingredients}
-                userFirstName={userProfile.firstName}
-                loading={loadingPantry}
-                error={pantryError}
-                saving={savingPantry}
-                onRetry={() => setPantryReloadKey((current) => current + 1)}
-                onToggleShare={handleToggleShare}
-                onUpdateIngredient={handleUpdateIngredient}
-                onRemoveIngredient={handleRemoveIngredient}
-              />
-            )}
-            {activeTab === "add" && (
-              <AddIngredient onAdd={handleAddIngredient} />
-            )}
-            <div className={activeTab === "recipes" ? "block" : "hidden"}>
-              <Recipes pantryIngredients={ingredients} />
-            </div>
-            {activeTab === "social" && (
-              <Social
-                myHandle={profile?.handle ?? null}
-                friendPosts={friendPosts}
-                pantryItems={ingredients}
-                shareRequests={shareRequests}
-                connections={connections}
-                loading={socialLoading}
-                error={socialError}
-                onSetHandle={setHandle}
-                onInvite={inviteFriend}
-                onRespond={respondToFriend}
-                onToggleShare={handleToggleShare}
-                onRequestItem={requestItem}
-                onResolveRequest={resolveItemRequest}
-                onRefresh={refreshSocial}
-              />
-            )}
-            {activeTab === "profile" && (
-              <Profile
-                profile={userProfile}
-                onEditProfile={() => setProfileEditOpen(true)}
-                onSignOut={handleSignOut}
-                onDeleteAccount={handleDeleteAccount}
-              />
-            )}
-          </div>
-
-          {/* Bottom nav, flat 5 tabs, monoline icons, hairline top border */}
-          <div className="absolute bottom-0 left-0 right-0 z-30 bg-white border-t border-stone-100">
-            <div className="flex items-center px-2 pt-2.5 pb-1">
-              {tabs.map((tab) => {
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`flex-1 flex flex-col items-center gap-1 py-1.5 rounded-xl ${pressFlat}`}
-                    aria-label={tab.label}
-                  >
-                    <TabIcon id={tab.id} active={isActive} />
-                  </button>
-                );
-              })}
-            </div>
-            {/* Home indicator */}
-            <div className="flex justify-center pb-2">
-              <div className="w-32 h-[3px] rounded-full bg-stone-900/80" />
-            </div>
-          </div>
-        </div>
+    <PhoneShell
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      friendsBadge={friendsBadge}
+      overlay={
+        <EditProfileSheet
+          key={
+            profileEditOpen
+              ? `open-${userProfile.firstName}-${userProfile.lastName}-${profile?.handle ?? ""}`
+              : "closed"
+          }
+          open={profileEditOpen}
+          onClose={() => setProfileEditOpen(false)}
+          firstName={userProfile.firstName}
+          lastName={userProfile.lastName}
+          handle={profile?.handle ?? ""}
+          email={userProfile.email}
+          onSave={saveProfile}
+        />
+      }
+    >
+      {activeTab === "pantry" && (
+        <PantryDashboard
+          ingredients={ingredients}
+          userFirstName={userProfile.firstName}
+          loading={loadingPantry}
+          error={pantryError}
+          saving={savingPantry}
+          onRetry={() => setPantryReloadKey((current) => current + 1)}
+          onToggleShare={handleToggleShare}
+          onUpdateIngredient={handleUpdateIngredient}
+          onRemoveIngredient={handleRemoveIngredient}
+        />
+      )}
+      {activeTab === "add" && <AddIngredient onAdd={handleAddIngredient} />}
+      <div className={activeTab === "recipes" ? "block" : "hidden"}>
+        <Recipes pantryIngredients={ingredients} ready={!loadingPantry} />
       </div>
-    </>
+      {activeTab === "social" && (
+        <Social
+          userId={session.user.id}
+          myHandle={profile?.handle ?? null}
+          friendPosts={friendPosts}
+          pantryItems={ingredients}
+          shareRequests={shareRequests}
+          connections={connections}
+          loading={socialLoading}
+          error={socialError}
+          onSetHandle={setHandle}
+          onInvite={inviteFriend}
+          onRespond={respondToFriend}
+          onToggleShare={handleToggleShare}
+          onRequestItem={requestItem}
+          onResolveRequest={resolveItemRequest}
+          onRefresh={refreshSocial}
+        />
+      )}
+      {activeTab === "profile" && (
+        <Profile
+          profile={userProfile}
+          handle={profile?.handle ?? null}
+          onEditProfile={() => setProfileEditOpen(true)}
+          onSignOut={handleSignOut}
+          onDeleteAccount={handleDeleteAccount}
+        />
+      )}
+    </PhoneShell>
   );
 }

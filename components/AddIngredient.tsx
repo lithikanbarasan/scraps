@@ -15,6 +15,7 @@ import {
 } from "./fetchDetectedIngredients";
 import { createImagePreviewUrl, fileToBase64 } from "../lib/imageBase64";
 import PhotoScannerCapture from "./PhotoScannerCapture";
+import { Segmented } from "./ui";
 
 interface AddIngredientProps {
   onAdd: (ingredient: Ingredient, options?: { stayOnAddTab?: boolean }) => Promise<void>;
@@ -95,30 +96,6 @@ export default function AddIngredient({ onAdd }: AddIngredientProps) {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
   }, [previewUrl]);
-
-  const fillManualForm = (item: ReviewIngredient) => {
-    setName(item.name);
-    setQuantity(String(item.count));
-    setUnit("count");
-    setExpiryDate(item.expiryDate);
-    setEstimatedValue(item.estimatedValue ? String(item.estimatedValue) : "");
-    setReviewOpen(false);
-    setTab("manual");
-  };
-
-  const addBlankReviewItem = () => {
-    setReviewItems((prev) => [
-      ...prev,
-      {
-        id: `${Date.now()}-${prev.length}`,
-        name: "",
-        count: 1,
-        expiryDate: estimateExpiryDate(""),
-        estimatedValue: 0,
-        selected: true,
-      },
-    ]);
-  };
 
   const applyReviewedItems = async () => {
     const cleaned = reviewItems
@@ -236,7 +213,7 @@ export default function AddIngredient({ onAdd }: AddIngredientProps) {
     "w-full bg-transparent border-0 border-b border-stone-200 focus:border-stone-900 px-0 py-3 text-[15px] font-normal text-stone-900 placeholder-stone-300 focus:outline-none focus:ring-0 transition-colors";
 
   return (
-    <div className="flex flex-col gap-7 px-6 pt-5 pb-2">
+    <div className="flex flex-col gap-7 px-6 pt-3 pb-10">
       {reviewOpen && (
         <div className="fixed inset-0 z-[130] flex items-end justify-center bg-stone-900/40">
           <button
@@ -402,25 +379,9 @@ export default function AddIngredient({ onAdd }: AddIngredientProps) {
                         </div>
                       </div>
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={() => fillManualForm(item)}
-                      className={`self-start ml-[26px] text-[11px] font-medium text-stone-500 underline-offset-2 hover:underline ${pressOutline}`}
-                    >
-                      Edit in full form
-                    </button>
                   </div>
                 );
               })}
-
-              <button
-                type="button"
-                onClick={addBlankReviewItem}
-                className={`mt-1 py-2.5 rounded-full text-[12px] font-medium border border-stone-300 text-stone-700 ${pressOutline}`}
-              >
-                + Add missing item
-              </button>
             </div>
             <div className="px-6 pb-6 pt-2 border-t border-stone-100 flex flex-col gap-2">
               {saveError && (
@@ -450,30 +411,15 @@ export default function AddIngredient({ onAdd }: AddIngredientProps) {
         </h1>
       </div>
 
-      <div className="grid grid-cols-2 bg-stone-100 rounded-full p-1 gap-1">
-        <button
-          type="button"
-          onClick={() => setTab("manual")}
-          className={`rounded-full py-2 text-[12px] font-medium transition ${
-            tab === "manual"
-              ? `bg-white text-stone-900 shadow-sm ${pressOutline}`
-              : "text-stone-500"
-          }`}
-        >
-          Manual
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("scan")}
-          className={`rounded-full py-2 text-[12px] font-medium transition ${
-            tab === "scan"
-              ? `bg-white text-stone-900 shadow-sm ${pressOutline}`
-              : "text-stone-500"
-          }`}
-        >
-          Scan
-        </button>
-      </div>
+      <Segmented
+        label="Add to pantry"
+        options={[
+          { id: "manual", label: "Manual" },
+          { id: "scan", label: "Scan" },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
 
       {tab === "scan" ? (
         <div className="flex flex-col gap-4">
@@ -585,9 +531,6 @@ export default function AddIngredient({ onAdd }: AddIngredientProps) {
                     ? "Expires today"
                     : `${getDaysLeft(expiryDate)} days left`}
                 </span>
-                {getUrgency(getDaysLeft(expiryDate)) === "red" && (
-                  <span className="text-[11px] text-stone-400">· Will auto-share</span>
-                )}
               </div>
             )}
           </div>
