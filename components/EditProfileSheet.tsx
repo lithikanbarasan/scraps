@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import { pressDark, pressOutline } from "./pressableStyles";
-import { initialsFromFullName } from "./profileInitials";
 
 export default function EditProfileSheet({
   open,
@@ -10,6 +9,7 @@ export default function EditProfileSheet({
   firstName,
   lastName,
   handle,
+  email,
   onSave,
 }: {
   open: boolean;
@@ -17,6 +17,8 @@ export default function EditProfileSheet({
   firstName: string;
   lastName: string;
   handle: string;
+  /** Shown so the full address is visible; it can't be changed here. */
+  email: string;
   /** Returns an error message, or null when saved. */
   onSave: (next: { firstName: string; lastName: string; handle: string }) => Promise<string | null>;
 }) {
@@ -47,7 +49,6 @@ export default function EditProfileSheet({
     else setError(saveError);
   };
 
-  const initials = initialsFromFullName(`${draftFirstName} ${draftLastName}`);
   const inputClass = "w-full bg-transparent border-0 border-b border-stone-200 focus:border-stone-900 px-0 py-3 text-[15px] text-stone-900 placeholder-stone-300 focus:outline-none focus:ring-0 transition-colors";
 
   return (
@@ -85,9 +86,9 @@ export default function EditProfileSheet({
             </div>
             <span className="text-[12px] text-stone-500 leading-snug">Friends find you by your handle. Changing it keeps your friends, and your old handle becomes free for others.</span>
           </label>
-          <div className="flex items-center gap-4 pt-1">
-            <div className="w-14 h-14 rounded-full bg-stone-100 flex items-center justify-center text-lg font-semibold text-stone-600 border border-stone-200 flex-shrink-0" aria-hidden>{initials}</div>
-            <div><p className="text-[11px] uppercase tracking-[0.12em] text-stone-400 font-medium">Avatar initials</p><p className="text-[13px] text-stone-600 mt-1 leading-snug">Taken from your first and last name.</p></div>
+          <div className="flex flex-col gap-1">
+            <span className="text-[11px] uppercase tracking-[0.12em] text-stone-400 font-medium">Email</span>
+            <p className="py-3 border-b border-stone-100 text-[15px] text-stone-500 break-all">{email}</p>
           </div>
           {error && <p className="text-[12px] text-red-600" role="alert">{error}</p>}
           <button type="button" onClick={save} disabled={saving} className={`mt-2 w-full py-3 rounded-full text-[14px] font-semibold bg-stone-900 text-white disabled:bg-stone-300 ${pressDark}`}>{saving ? "Saving…" : "Save"}</button>

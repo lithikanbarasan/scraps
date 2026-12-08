@@ -112,16 +112,19 @@ export default function ProfileScreen() {
                 {fullName}
               </T>
             )}
-            <T numberOfLines={1} className="text-[12px] text-stone-500 mt-0.5">
-              {myHandle ? `@${myHandle} · ` : ''}
-              {session.user.email}
-            </T>
+            {myHandle && (
+              <T numberOfLines={1} className="text-[12px] text-stone-500 mt-0.5">
+                @{myHandle}
+              </T>
+            )}
+            {/* Own line, wrapping if needed, so the whole address is readable. */}
+            <T className="text-[12px] text-stone-500 mt-0.5">{session.user.email}</T>
           </View>
           <T weight="medium" className="text-[13px] text-stone-500">
             Edit
           </T>
         </Pressable>
-        <EditProfileSheet visible={editing} onClose={() => setEditing(false)} />
+        <EditProfileSheet visible={editing} email={session.user.email ?? ''} onClose={() => setEditing(false)} />
 
         {error && (
           <T className="text-[12px] text-red-600" accessibilityRole="alert">

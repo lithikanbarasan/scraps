@@ -14,6 +14,8 @@ interface PantryDashboardProps {
   onToggleShare: (id: string) => Promise<void>;
   onUpdateIngredient: (id: string, updates: Partial<Ingredient>) => Promise<boolean>;
   onRemoveIngredient: (id: string) => Promise<boolean>;
+  /** Guests can't share, so the sheet hides the share button for them (like the app). */
+  canShare?: boolean;
 }
 
 const urgencyDot: Record<UrgencyLevel, string> = {
@@ -45,6 +47,7 @@ export default function PantryDashboard({
   onToggleShare,
   onUpdateIngredient,
   onRemoveIngredient,
+  canShare = true,
 }: PantryDashboardProps) {
   const [filter, setFilter] = useState<"all" | UrgencyLevel>("all");
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -94,10 +97,22 @@ export default function PantryDashboard({
     if (saved) setDetailId(null);
   };
 
+  const confirmRemove = (id: string) => {
+    const ing = ingredients.find((i) => i.id === id);
+    if (!ing || !window.confirm(`Remove ${ing.name}? It will be removed from your pantry.`)) return;
+    void onRemoveIngredient(id).then((deleted) => {
+      if (deleted) setDetailId(null);
+    });
+  };
+
   const adjustCount = async (id: string, delta: number) => {
     const ing = ingredients.find((i) => i.id === id);
     if (!ing) return;
     const next = ing.count + delta;
+    if (next <= 0) {
+      confirmRemove(id);
+      return;
+    }
     const saved = await onUpdateIngredient(id, { count: next });
     if (saved && next <= 0) setDetailId(null);
   };
@@ -106,7 +121,7 @@ export default function PantryDashboard({
     "w-full bg-transparent border-0 border-b border-stone-200 focus:border-stone-900 px-0 py-3 text-[15px] text-stone-900 placeholder-stone-300 focus:outline-none focus:ring-0 transition-colors";
 
   return (
-    <div className="flex flex-col gap-7 px-6 pt-5 pb-2 relative">
+    <div className="flex flex-col gap-7 px-6 pt-3 pb-10 relative">
       <div>
         <h1 className="font-display text-[34px] leading-[1.1] tracking-[-0.01em] text-stone-900">
           {/* Server and browser clocks can differ, so the greeting may change on load. */}
@@ -187,7 +202,7 @@ export default function PantryDashboard({
             : "Plenty of time"}
         </h2>
         <span className="text-[12px] text-stone-400 tabular-nums">
-          {filtered.length} items
+          {filtered.length} {filtered.length === 1 ? "item" : "items"}
         </span>
       </div>
 
@@ -207,7 +222,9 @@ export default function PantryDashboard({
           </div>
         ) : filtered.length === 0 ? (
           <p className="py-8 text-center text-[13px] text-stone-500">
-            Your pantry is empty. Add your first item to get started.
+            {ingredients.length === 0
+              ? "Your pantry is empty. Add your first item to get started."
+              : "Nothing here right now."}
           </p>
         ) : filtered.map((ing, idx) => (
           <div
@@ -243,10 +260,7 @@ export default function PantryDashboard({
               </p>
             </div>
 
-            <div
-              className="flex flex-col items-end gap-0.5 flex-shrink-0"
-              onClick={(e) => e.stopPropagation()}
-            >
+            <div className="flex flex-col items-end gap-[3px] flex-shrink-0">
               <span
                 className={`text-[13px] tabular-nums font-medium ${urgencyText[ing.urgency]}`}
               >
@@ -258,18 +272,7 @@ export default function PantryDashboard({
                   ? "1 day"
                   : `${ing.daysLeft} days`}
               </span>
-              <button
-                type="button"
-                disabled={saving || (ing.daysLeft < 0 && !ing.isShared)}
-                onClick={() => void onToggleShare(ing.id)}
-                className={`mt-2 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
-                  ing.isShared
-                    ? `bg-white border-stone-400 text-stone-900 ${pressOutline}`
-                    : `bg-stone-900 border-stone-900 text-white ${pressDark}`
-                }`}
-              >
-                {ing.isShared ? "Unshare" : ing.daysLeft < 0 ? "Expired" : "Share"}
-              </button>
+              {ing.isShared && <span className="text-[11px] text-emerald-700">Shared</span>}
             </div>
           </div>
         ))}
@@ -381,16 +384,17 @@ export default function PantryDashboard({
               >
                 {saving ? "Saving…" : "Save changes"}
               </button>
-              <button
-                type="button"
-                onClick={() => void onToggleShare(detail.id)}
-                disabled={saving || (detail.daysLeft < 0 && !detail.isShared)}
-                className={`w-full py-3 rounded-full text-[13px] font-semibold border disabled:opacity-50 ${detail.isShared
-                  ? `border-stone-400 text-stone-900 bg-white ${pressOutline}`
-                  : `border-stone-900 text-stone-900 bg-stone-100 ${pressOutline}`}`}
-              >
-                {detail.isShared ? "Unshare from friends" : detail.daysLeft < 0 ? "Expired — update date to share" : "Share with friends"}
-              </button>
+              {canShare && (
+                // Expired items can be unshared but not newly shared.
+                <button
+                  type="button"
+                  onClick={() => void onToggleShare(detail.id)}
+                  disabled={saving || (detail.daysLeft < 0 && !detail.isShared)}
+                  className={`w-full py-3 rounded-full text-[13px] font-medium border border-stone-300 bg-white text-stone-700 disabled:opacity-50 ${pressOutline}`}
+                >
+                  {detail.isShared ? "Unshare from friends" : detail.daysLeft < 0 ? "Expired — update date to share" : "Share with friends"}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setDetailId(null)}
@@ -400,11 +404,7 @@ export default function PantryDashboard({
               </button>
               <button
                 type="button"
-                  onClick={() => {
-                  void onRemoveIngredient(detail.id).then((deleted) => {
-                    if (deleted) setDetailId(null);
-                  });
-                }}
+                onClick={() => confirmRemove(detail.id)}
                 disabled={saving}
                 className={`w-full py-3 rounded-full text-[13px] font-medium border border-red-200 text-red-700 bg-red-50/80 ${pressOutline}`}
               >

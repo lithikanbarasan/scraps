@@ -3,13 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import AddIngredient from "./AddIngredient";
 import PantryDashboard from "./PantryDashboard";
+import PhoneShell, { type ShellTab } from "./PhoneShell";
+import { GuestProfile } from "./Profile";
 import Recipes from "./Recipes";
+import { GuestBanner } from "./ui";
+import { pressDark } from "./pressableStyles";
 import { getDaysLeft, getUrgency } from "./ingredientUtils";
 import type { Ingredient } from "./types";
 
 const STORAGE_KEY = "scraps.guest.pantry.v1";
-
-type Tab = "pantry" | "add" | "recipes" | "friends";
 
 function refresh(item: Ingredient): Ingredient {
   const daysLeft = getDaysLeft(item.expiryDate);
@@ -42,7 +44,7 @@ function isIngredient(value: unknown): value is Ingredient {
 }
 
 export default function GuestApp({ onExit }: { onExit: () => void }) {
-  const [tab, setTab] = useState<Tab>("pantry");
+  const [tab, setTab] = useState<ShellTab>("pantry");
   const [items, setItems] = useState<Ingredient[]>([]);
   const itemsRef = useRef<Ingredient[]>([]);
   const storageLoaded = useRef(false);
@@ -157,130 +159,59 @@ export default function GuestApp({ onExit }: { onExit: () => void }) {
   }
 
   async function promptForAccount() {
-    setTab("friends");
+    setTab("social");
   }
 
-  const tabs: { id: Tab; label: string }[] = [
-    { id: "pantry", label: "Pantry" },
-    { id: "recipes", label: "Cook" },
-    { id: "add", label: "Add" },
-    { id: "friends", label: "Friends" },
-  ];
-
   return (
-    <main className="min-h-screen bg-stone-200 p-4 font-sans text-stone-900">
-      <style jsx global>{`
-        @import url("https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Inter:wght@400;500;600&display=swap");
+    <PhoneShell activeTab={tab} onTabChange={setTab}>
+      {(tab === "pantry" || tab === "add") && <GuestBanner onSignIn={onExit} />}
 
-        .font-display {
-          font-family: "Playfair Display", Georgia, serif;
-        }
-      `}</style>
+      {error && (
+        <p role="alert" className="px-6 pt-3 text-[12px] text-red-700">
+          {error}
+        </p>
+      )}
 
-      <section className="mx-auto max-w-md overflow-hidden rounded-[28px] bg-white shadow-xl">
-        <header className="border-b border-stone-200 px-6 py-5">
-          <div className="flex items-center justify-between gap-3">
-            <h1 className="font-display text-[30px]">Scraps</h1>
+      {tab === "pantry" && (
+        <PantryDashboard
+          ingredients={items}
+          userFirstName="guest"
+          loading={!ready}
+          error={null}
+          saving={false}
+          onRetry={() => window.location.reload()}
+          onToggleShare={promptForAccount}
+          onUpdateIngredient={update}
+          onRemoveIngredient={remove}
+          canShare={false}
+        />
+      )}
 
-            <button
-              type="button"
-              onClick={onExit}
-              className="rounded-full bg-stone-900 px-4 py-2 text-sm text-white"
-            >
-              Sign in / Sign up
-            </button>
-          </div>
+      {tab === "add" && ready && <AddIngredient onAdd={add} />}
 
-          <p className="mt-3 text-xs text-stone-600">
-            Guest mode · Your pantry is saved only in this browser.
-            Clearing browser data removes it. Guest items do not
-            transfer to an account yet.
+      {ready && (
+        <div hidden={tab !== "recipes"}>
+          <Recipes pantryIngredients={items} />
+        </div>
+      )}
+
+      {tab === "social" && (
+        <div className="flex flex-col gap-4 px-6 pt-3 pb-10">
+          <h1 className="font-display text-[34px] leading-[1.1] tracking-[-0.01em] text-stone-900">Share with friends.</h1>
+          <p className="text-[13px] text-stone-500 leading-[20px]">
+            Sign in or create an account to add friends, share items, and request food.
           </p>
-        </header>
+          <button
+            type="button"
+            onClick={onExit}
+            className={`mt-2 w-full min-h-12 rounded-full text-[13px] font-medium bg-stone-900 text-white ${pressDark}`}
+          >
+            Sign in / Sign up
+          </button>
+        </div>
+      )}
 
-        <nav
-          aria-label="Guest navigation"
-          className="flex border-b border-stone-200 p-2"
-        >
-          {tabs.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setTab(id)}
-              aria-current={tab === id ? "page" : undefined}
-              className={`flex-1 rounded-full py-2 text-sm ${
-                tab === id
-                  ? "bg-stone-900 text-white"
-                  : "text-stone-700"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
-
-        {error && (
-          <p role="alert" className="px-6 pt-4 text-sm text-red-700">
-            {error}
-          </p>
-        )}
-
-        {tab === "pantry" && (
-          <PantryDashboard
-            ingredients={items}
-            userFirstName="Guest"
-            loading={!ready}
-            error={null}
-            saving={false}
-            onRetry={() => window.location.reload()}
-            onToggleShare={promptForAccount}
-            onUpdateIngredient={update}
-            onRemoveIngredient={remove}
-          />
-        )}
-
-        {tab === "add" && ready && (
-          <AddIngredient onAdd={add} />
-        )}
-
-        {ready && (
-          <div hidden={tab !== "recipes"}>
-            <Recipes
-              pantryIngredients={items}
-              onRequestIngredient={() => setTab("friends")}
-            />
-          </div>
-        )}
-
-        {tab === "friends" && (
-          <div className="px-6 py-10 text-center">
-            <h2 className="font-display text-2xl">
-              Share with friends
-            </h2>
-
-            <p className="mt-3 text-sm text-stone-600">
-              Sign in or create an account to add friends, share
-              food, and claim community pantry items.
-            </p>
-
-            <button
-              type="button"
-              onClick={onExit}
-              className="mt-5 rounded-full bg-stone-900 px-5 py-3 text-sm text-white"
-            >
-              Sign in / Sign up
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setTab("pantry")}
-              className="mt-3 block w-full py-2 text-sm text-stone-700"
-            >
-              Back to my pantry
-            </button>
-          </div>
-        )}
-      </section>
-    </main>
+      {tab === "profile" && <GuestProfile onSignIn={onExit} />}
+    </PhoneShell>
   );
 }

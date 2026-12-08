@@ -133,7 +133,7 @@ export default function PantryScreen() {
               <T weight="display" className="text-[20px]">
                 {SECTION_TITLE[filter]}
               </T>
-              <T className="text-[12px] text-stone-400">{filtered.length} items</T>
+              <T className="text-[12px] text-stone-400">{filtered.length} {filtered.length === 1 ? 'item' : 'items'}</T>
             </View>
 
             {loading && !refreshing ? (
