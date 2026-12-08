@@ -63,9 +63,7 @@ export default function Social({
   return (
     <div className="flex flex-col gap-5 px-6 pt-5 pb-8 text-stone-900">
       <header>
-        <h1 className="font-display text-[34px] leading-tight text-stone-900">Community Pantry.</h1>
-        <p className="text-[13px] text-stone-600 mt-2">Give good food a new home with friends.</p>
-      </header>
+        <h1 className="font-display text-[34px] leading-tight text-stone-900">Community Pantry.</h1>      </header>
       <nav aria-label="Community Pantry" className="flex gap-2 overflow-x-auto -mx-6 px-6 pb-1">
         {([ ["friends", "Friends"], ["feed", "Available"], ["mine", "My posts"], ["requests", "Requests"] ] as const).map(([id,label]) =>
           <button key={id} type="button" onClick={() => { setTab(id); onRefresh(); }}
@@ -87,6 +85,12 @@ export default function Social({
       </section>}
 
       {tab === "mine" && <section className="space-y-5">
+        <h2 className="text-[11px] uppercase tracking-[0.15em] font-semibold text-stone-600">Your active posts</h2>
+        {mine.length === 0 && !loading && <Empty>No posts yet. Share something from your pantry below.</Empty>}
+        {mine.map(p => <div key={p.id} className="border border-stone-200 rounded-2xl p-4 flex items-center gap-3">
+          <span className="text-2xl">{p.ingredientEmoji}</span><div className="flex-1 min-w-0"><p className="font-medium truncate">{p.ingredientName}</p><p className="text-[12px] text-stone-600">{p.quantity} · Shared with friends</p></div>
+          <button type="button" disabled={busy !== null} onClick={() => { const item = pantryItems.find(i => i.id === p.pantryItemId); if (item) void run(p.id, () => onToggleShare(item.id)); }} className="text-[12px] underline font-medium disabled:opacity-50">Unshare</button>
+        </div>)}
         <div className="rounded-2xl bg-stone-100 p-4">
           <h2 className="font-display text-[20px]">Share from your pantry</h2>
           <p className="text-[12px] text-stone-600 mt-1">Only friends you accept can see your posts.</p>
@@ -95,12 +99,6 @@ export default function Social({
               <span>{i.emoji}</span><span className="min-w-0 flex-1 truncate text-[13px]">{i.name}</span><button type="button" disabled={busy !== null} onClick={() => void run(i.id, () => onToggleShare(i.id))} className="text-[12px] font-semibold underline disabled:opacity-50">Share</button>
             </div>)}</div>}
         </div>
-        <h2 className="text-[11px] uppercase tracking-[0.15em] font-semibold text-stone-600">Your active posts</h2>
-        {mine.length === 0 && !loading && <Empty>No posts yet. Share something from your pantry above.</Empty>}
-        {mine.map(p => <div key={p.id} className="border border-stone-200 rounded-2xl p-4 flex items-center gap-3">
-          <span className="text-2xl">{p.ingredientEmoji}</span><div className="flex-1 min-w-0"><p className="font-medium truncate">{p.ingredientName}</p><p className="text-[12px] text-stone-600">{p.quantity} · Shared with friends</p></div>
-          <button type="button" disabled={busy !== null} onClick={() => { const item = pantryItems.find(i => i.id === p.pantryItemId); if (item) void run(p.id, () => onToggleShare(item.id)); }} className="text-[12px] underline font-medium disabled:opacity-50">Unshare</button>
-        </div>)}
       </section>}
 
       {tab === "requests" && <section className="space-y-3">
