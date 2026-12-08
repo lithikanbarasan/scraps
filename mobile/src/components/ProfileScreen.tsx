@@ -26,8 +26,7 @@ export default function ProfileScreen() {
             You’re a guest.
           </T>
           <T className="text-[13px] text-stone-500 leading-[20px]">
-            Your pantry is saved only on this phone. Create an account to keep it safe, use it on the web, and share
-            with friends.
+            Your pantry is only saved on this phone. Sign up to keep it in your account and share extras with friends.
           </T>
           <PrimaryButton label="Sign in / Sign up" onPress={exitGuest} />
           <LegalLinks />

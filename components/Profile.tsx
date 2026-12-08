@@ -136,8 +136,7 @@ export function GuestProfile({ onSignIn }: { onSignIn: () => void }) {
     <div className="flex flex-col gap-6 px-6 pt-3 pb-10">
       <h1 className="font-display text-[34px] leading-[1.1] tracking-[-0.01em] text-stone-900">You’re a guest.</h1>
       <p className="text-[13px] text-stone-500 leading-[20px]">
-        Your pantry is saved only in this browser. Create an account to keep it safe, use it on your phone, and share
-        with friends.
+        Your pantry is only saved in this browser. Sign up to keep it in your account and share extras with friends.
       </p>
       <button type="button" onClick={onSignIn} className={primaryButton}>
         Sign in / Sign up
