@@ -99,9 +99,6 @@ function SignedInFriends() {
           <T weight="display" className="text-[34px] leading-[38px] tracking-[-0.3px]">
             Community Pantry.
           </T>
-          <T className="text-[13px] text-stone-600" style={{ marginTop: 8 }}>
-            Give good food a new home with friends.
-          </T>
         </View>
 
         <Segmented
@@ -166,6 +163,30 @@ function SignedInFriends() {
 
         {tab === 'mine' && (
           <>
+            <Section title="Your active posts">
+              {mine.length === 0 && !loading && <Empty>No posts yet. Share something from your pantry below.</Empty>}
+              {mine.map((post) => (
+                <Card key={post.id} row>
+                  <T className="text-[24px]">{post.ingredientEmoji}</T>
+                  <View className="flex-1">
+                    <T weight="medium" numberOfLines={1} className="text-[15px]">
+                      {post.ingredientName}
+                    </T>
+                    <T className="text-[12px] text-stone-600">
+                      {post.quantity} · {post.daysLeft <= 0 ? 'use today' : `${post.daysLeft} days left`}
+                    </T>
+                  </View>
+                  <SmallButton
+                    label="Unshare"
+                    tone="outline"
+                    disabled={busy !== null || !post.pantryItemId}
+                    busy={busy === post.id}
+                    onPress={() => post.pantryItemId && void run(post.id, () => toggleShare(post.pantryItemId!))}
+                  />
+                </Card>
+              ))}
+            </Section>
+
             <View className="bg-stone-100" style={{ borderRadius: 20, padding: 16 }}>
               <T weight="display" className="text-[20px]">
                 Share from your pantry
@@ -201,30 +222,6 @@ function SignedInFriends() {
                 </View>
               )}
             </View>
-
-            <Section title="Your active posts">
-              {mine.length === 0 && !loading && <Empty>No posts yet. Share something from your pantry above.</Empty>}
-              {mine.map((post) => (
-                <Card key={post.id} row>
-                  <T className="text-[24px]">{post.ingredientEmoji}</T>
-                  <View className="flex-1">
-                    <T weight="medium" numberOfLines={1} className="text-[15px]">
-                      {post.ingredientName}
-                    </T>
-                    <T className="text-[12px] text-stone-600">
-                      {post.quantity} · {post.daysLeft <= 0 ? 'use today' : `${post.daysLeft} days left`}
-                    </T>
-                  </View>
-                  <SmallButton
-                    label="Unshare"
-                    tone="outline"
-                    disabled={busy !== null || !post.pantryItemId}
-                    busy={busy === post.id}
-                    onPress={() => post.pantryItemId && void run(post.id, () => toggleShare(post.pantryItemId!))}
-                  />
-                </Card>
-              ))}
-            </Section>
           </>
         )}
 

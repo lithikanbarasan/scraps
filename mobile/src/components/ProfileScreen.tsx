@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { Alert, Pressable, ScrollView, View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
 import { useProfile } from '@/lib/profile';
 import { useSocial } from '@/lib/social';
 import { supabase } from '@/lib/supabase';
 
+import EditProfileSheet from './EditProfileSheet';
 import { LegalLinks, OutlineButton, PrimaryButton, ScreenHeader, T } from './ui';
 
 export default function ProfileScreen() {
@@ -14,6 +15,7 @@ export default function ProfileScreen() {
   const { myHandle } = useSocial();
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   if (guest || !session) {
     return (
@@ -92,7 +94,13 @@ export default function ProfileScreen() {
           <T className="text-[13px] text-stone-500 mt-3">Your account.</T>
         </View>
 
-        <View className="border border-stone-200 rounded-2xl p-4 flex-row items-center gap-4">
+        <Pressable
+          onPress={() => setEditing(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Edit profile"
+          className="border border-stone-200 rounded-2xl flex-row items-center active:bg-stone-50"
+          style={{ padding: 16, gap: 16 }}
+        >
           <View className="w-12 h-12 rounded-full bg-stone-100 border border-stone-200 items-center justify-center">
             <T weight="semibold" className="text-sm text-stone-600">
               {initials}
@@ -109,7 +117,11 @@ export default function ProfileScreen() {
               {session.user.email}
             </T>
           </View>
-        </View>
+          <T weight="medium" className="text-[13px] text-stone-500">
+            Edit
+          </T>
+        </Pressable>
+        <EditProfileSheet visible={editing} onClose={() => setEditing(false)} />
 
         {error && (
           <T className="text-[12px] text-red-600" accessibilityRole="alert">

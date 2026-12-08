@@ -45,6 +45,8 @@ type SocialState = {
   pendingCount: number;
   refresh: () => Promise<void>;
   setHandle: (handle: string) => Promise<boolean>;
+  /** Like setHandle, but says why it failed so the edit-profile sheet can show "taken". */
+  changeHandle: (handle: string) => Promise<HandleResult>;
   invite: (handle: string) => Promise<boolean>;
   respond: (connectionId: string, status: 'accepted' | 'declined') => Promise<void>;
   toggleShare: (pantryItemId: string) => Promise<boolean>;
@@ -61,6 +63,8 @@ export function useSocial() {
 }
 
 export const HANDLE_PATTERN = /^[a-z0-9_]{3,24}$/;
+
+export type HandleResult = 'ok' | 'invalid' | 'taken' | 'failed';
 
 const fullName = (p?: { first_name: string | null; last_name: string | null }) =>
   [p?.first_name, p?.last_name].filter(Boolean).join(' ') || 'Friend';
@@ -215,18 +219,23 @@ export function SocialProvider({ userId, children }: { userId: string | null; ch
     setError(message);
   };
 
-  const setHandle = async (handle: string) => {
-    if (!userId || !HANDLE_PATTERN.test(handle)) return false;
+  const changeHandle = async (handle: string): Promise<HandleResult> => {
+    if (!userId) return 'failed';
+    if (!HANDLE_PATTERN.test(handle)) return 'invalid';
     const { data, error: updateError } = await supabase
       .from('profiles')
       .update({ handle })
       .eq('id', userId)
       .select('handle')
       .single();
-    if (updateError || !data) return false;
+    // 23505 = the unique index on handles: someone else already has it.
+    if (updateError?.code === '23505') return 'taken';
+    if (updateError || !data) return 'failed';
     setMyHandle(data.handle);
-    return true;
+    return 'ok';
   };
+
+  const setHandle = async (handle: string) => (await changeHandle(handle)) === 'ok';
 
   const invite = async (handle: string) => {
     if (!userId) return false;
@@ -315,6 +324,7 @@ export function SocialProvider({ userId, children }: { userId: string | null; ch
         pendingCount,
         refresh,
         setHandle,
+        changeHandle,
         invite,
         respond,
         toggleShare,

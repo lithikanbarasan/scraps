@@ -465,28 +465,35 @@ export default function ScrapsApp() {
 
   const openNotifications = () => setNotificationsOpen(true);
 
-  const saveProfileNames = async (next: { firstName: string; lastName: string }) => {
-    if (!session) return false;
+  /** Saves name and handle together. Returns an error message, or null when saved. */
+  const saveProfile = async (next: { firstName: string; lastName: string; handle: string }): Promise<string | null> => {
+    if (!session) return "We couldn’t save your profile. Please try again.";
     const firstName = next.firstName.trim();
     const lastName = next.lastName.trim();
-    if (!firstName || !lastName) return false;
-  
+    const handle = next.handle.trim().toLowerCase().replace(/^@/, "");
+    if (!firstName || !lastName) return "Enter both your first and last name.";
+    const handleChanged = handle !== (profile?.handle ?? "");
+    if (handleChanged && !/^[a-z0-9_]{3,24}$/.test(handle)) return "Handles are 3–24 lowercase letters, numbers or _.";
+
     const { data, error } = await supabase
       .from("profiles")
       .update({
         first_name: firstName,
         last_name: lastName,
+        ...(handleChanged ? { handle } : {}),
       })
       .eq("id", session.user.id)
       .select()
       .single();
-  
+
+    // 23505 = the unique index on handles: someone else already has it.
+    if (error?.code === "23505") return "That handle is taken. Try another one.";
     if (error || !data) {
       console.error("Failed to save profile:", error);
-      return false;
+      return "We couldn’t save your profile. Please try again.";
     }
     setProfile(data);
-    return true;
+    return null;
   };
 
   const handleSignOut = async () => {
@@ -572,8 +579,8 @@ export default function ScrapsApp() {
     return (
       <CompleteProfileScreen
         email={session.user.email ?? ""}
-        onSave={(firstName, lastName) =>
-          saveProfileNames({ firstName, lastName })
+        onSave={async (firstName, lastName) =>
+          (await saveProfile({ firstName, lastName, handle: profile?.handle ?? "" })) === null
         }
       />
     );
@@ -610,14 +617,15 @@ export default function ScrapsApp() {
           <EditProfileSheet
             key={
               profileEditOpen
-                ? `open-${userProfile.firstName}-${userProfile.lastName}`
+                ? `open-${userProfile.firstName}-${userProfile.lastName}-${profile?.handle ?? ""}`
                 : "closed"
             }
             open={profileEditOpen}
             onClose={() => setProfileEditOpen(false)}
             firstName={userProfile.firstName}
             lastName={userProfile.lastName}
-            onSave={saveProfileNames}
+            handle={profile?.handle ?? ""}
+            onSave={saveProfile}
           />
           {/* iPhone-style chrome: island + nav row (avatar · centered title · mail) */}
           <header className="shrink-0 bg-white">
